@@ -1,0 +1,87 @@
+openapi: 3.1.0
+info:
+  title: RadmanDmAi API
+  version: 0.1.0
+  description: Initial API contract. Only endpoints implemented in this release are listed.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, time]
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string }
+                  time: { type: string, format: date-time }
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Readiness probe
+      responses:
+        "200": { description: Database is ready }
+        "503": { description: Required dependency is unavailable }
+  /api/v1/webhooks/instagram:
+    get:
+      operationId: verifyInstagramWebhook
+      summary: Verify Meta webhook callback
+      parameters:
+        - in: query
+          name: hub.mode
+          required: true
+          schema: { type: string, const: subscribe }
+        - in: query
+          name: hub.verify_token
+          required: true
+          schema: { type: string }
+        - in: query
+          name: hub.challenge
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Plain-text challenge
+          content:
+            text/plain:
+              schema: { type: string }
+        "403": { description: Verification rejected }
+    post:
+      operationId: receiveInstagramWebhook
+      summary: Receive and durably persist a signed Instagram webhook
+      parameters:
+        - in: header
+          name: X-Hub-Signature-256
+          required: true
+          schema: { type: string, pattern: '^sha256=' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [object]
+              properties:
+                object: { type: string, const: instagram }
+                entry: { type: array, items: { type: object, additionalProperties: true } }
+      responses:
+        "200":
+          description: Event persisted or already received
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        "400": { description: Invalid or unsupported payload }
+        "401": { description: Signature validation failed }
+        "413": { description: Payload exceeds configured limit }
+        "503": { description: Event persistence unavailable }
