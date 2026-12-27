@@ -40,7 +40,7 @@ From the frontend directory, run npm install and npm start.
 ## Current implementation boundaries
 
 - Account authentication and Instagram OAuth routes are implemented, but live OAuth must be validated against a configured Meta app and eligible test account.
-- Webhook deliveries are persisted and normalized asynchronously by a PostgreSQL-backed worker. RabbitMQ is provisioned in Compose but job dispatch through RabbitMQ/outbox is not yet wired.
+- Webhook deliveries are persisted and normalized asynchronously by a PostgreSQL-backed worker. Redis is used for fixed-window authentication rate limiting (20 requests per minute per source IP). RabbitMQ is provisioned in Compose but job dispatch through RabbitMQ/outbox is not yet wired.
 - Media jobs are processed by a DB-polling worker. It only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
 - The media library, expiring links, one-time limits, and local file serving are implemented. S3-compatible storage and automated retention cleanup remain pending.
 - The CI workflow is committed, but GitHub Actions has not yet reported a run for this repository. A successful build/test result must not be assumed.
