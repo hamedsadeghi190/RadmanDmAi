@@ -31,7 +31,7 @@ func (h Handler) Register(mux *http.ServeMux,requireAuth func(http.Handler)http.
  mux.Handle("DELETE /api/v1/instagram/accounts/{id}",requireAuth(http.HandlerFunc(h.disconnect)))
 }
 func (h Handler) connect(w http.ResponseWriter,r *http.Request){
- if h.DB==nil||h.Config.AppID==""||h.Config.RedirectURI=="" {http.Error(w,"Instagram integration is not configured",http.StatusServiceUnavailable);return}
+ if h.DB==nil||h.Config.AppID==""||h.Config.RedirectURI==""||len(h.Config.EncryptionKey)!=32{http.Error(w,"Instagram integration is not configured",http.StatusServiceUnavailable);return}
  userID:=auth.UserIDFromContext(r.Context());if userID==""{http.Error(w,"unauthorized",401);return}
  raw:=make([]byte,32);if _,err:=rand.Read(raw);err!=nil{http.Error(w,"could not start authorization",500);return}
  state:=base64.RawURLEncoding.EncodeToString(raw);hash:=sha256.Sum256([]byte(state))
@@ -41,7 +41,7 @@ func (h Handler) connect(w http.ResponseWriter,r *http.Request){
  http.Redirect(w,r,"https://www.instagram.com/oauth/authorize?"+q.Encode(),http.StatusFound)
 }
 func (h Handler) callback(w http.ResponseWriter,r *http.Request){
- if r.URL.Query().Get("error")!="" {http.Error(w,"Instagram authorization was not completed",http.StatusBadRequest);return}
+ if r.URL.Query().Get("error")!=""{http.Error(w,"Instagram authorization was not completed",http.StatusBadRequest);return}
  code,state:=r.URL.Query().Get("code"),r.URL.Query().Get("state")
  if code==""||state==""||h.DB==nil||h.Config.AppSecret==""||len(h.Config.EncryptionKey)!=32{http.Error(w,"invalid or incomplete OAuth callback",http.StatusBadRequest);return}
  hash:=sha256.Sum256([]byte(state));ctx,cancel:=context.WithTimeout(r.Context(),20*time.Second);defer cancel()
@@ -58,8 +58,7 @@ func (h Handler) callback(w http.ResponseWriter,r *http.Request){
  _,err=h.DB.ExecContext(ctx,`INSERT INTO instagram_accounts(user_id,instagram_user_id,username,account_type,status,scopes,token_ciphertext,token_expires_at,connected_at,updated_at) VALUES($1,$2,$3,$4,'connected',$5,$6,$7,now(),now()) ON CONFLICT(user_id,instagram_user_id) DO UPDATE SET username=EXCLUDED.username,account_type=EXCLUDED.account_type,status='connected',scopes=EXCLUDED.scopes,token_ciphertext=EXCLUDED.token_ciphertext,token_expires_at=EXCLUDED.token_expires_at,connected_at=now(),disconnected_at=NULL,updated_at=now()`,userID,accountID,profile.Username,profile.AccountType,scopes,encrypted,expires)
  if err!=nil{http.Error(w,"could not save Instagram account",500);return}
  if err=h.subscribe(ctx,accountID,long.AccessToken);err!=nil{_,_=h.DB.ExecContext(ctx,`UPDATE instagram_accounts SET status='subscription_required',updated_at=now() WHERE user_id=$1 AND instagram_user_id=$2`,userID,accountID)}
- target:=strings.TrimRight(h.Config.FrontendURL,"/")+"/dashboard?instagram=connected"
- if h.Config.FrontendURL!=""{http.Redirect(w,r,target,http.StatusSeeOther);return}
+ if h.Config.FrontendURL!=""{http.Redirect(w,r,strings.TrimRight(h.Config.FrontendURL,"/")+"/dashboard?instagram=connected",http.StatusSeeOther);return}
  w.Header().Set("Content-Type","application/json");_=json.NewEncoder(w).Encode(map[string]string{"status":"connected","username":profile.Username})
 }
 func (h Handler) exchangeCode(ctx context.Context,code string)(tokenResponse,error){
@@ -79,8 +78,7 @@ func (h Handler) subscribe(ctx context.Context,id,token string)error{
 }
 func (h Handler) doJSON(req *http.Request,dst any)error{
  client:=h.Client;if client==nil{client=&http.Client{Timeout:12*time.Second}}
- resp,err:=client.Do(req);if err!=nil{return err};defer resp.Body.Close()
- body,err:=io.ReadAll(io.LimitReader(resp.Body,1<<20));if err!=nil{return err}
+ resp,err:=client.Do(req);if err!=nil{return err};defer resp.Body.Close();body,err:=io.ReadAll(io.LimitReader(resp.Body,1<<20));if err!=nil{return err}
  if resp.StatusCode<200||resp.StatusCode>=300{return fmt.Errorf("Meta API returned HTTP %d",resp.StatusCode)}
  if err=json.Unmarshal(body,dst);err!=nil{return err};return nil
 }
