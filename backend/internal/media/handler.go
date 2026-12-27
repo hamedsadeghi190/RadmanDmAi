@@ -27,6 +27,7 @@ func(h Handler)Register(mux *http.ServeMux,requireAuth func(http.Handler)http.Ha
  mux.Handle("DELETE /api/v1/media/{id}",requireAuth(http.HandlerFunc(h.delete)))
  mux.Handle("POST /api/v1/media/{id}/generate-link",requireAuth(http.HandlerFunc(h.generateLink)))
  mux.Handle("GET /api/v1/media/{id}/links",requireAuth(http.HandlerFunc(h.links)))
+ mux.Handle("DELETE /api/v1/media/{id}/links/{linkId}",requireAuth(http.HandlerFunc(h.revokeLink)))
  mux.HandleFunc("GET /downloads/{token}",h.download)
 }
 func(h Handler)list(w http.ResponseWriter,r *http.Request){
@@ -73,6 +74,11 @@ func(h Handler)delete(w http.ResponseWriter,r *http.Request){
  if err==nil{_,err=tx.ExecContext(ctx,`UPDATE storage_usage SET bytes_used=GREATEST(0,bytes_used-$2),updated_at=now() WHERE user_id=$1`,userID,size)}
  if err!=nil{writeError(w,500,"media_delete_failed");return};if err=tx.Commit();err!=nil{writeError(w,500,"media_delete_failed");return}
  if path,e:=h.storagePath(key);e==nil{_=os.Remove(path)};w.WriteHeader(http.StatusNoContent)
+}
+func(h Handler)revokeLink(w http.ResponseWriter,r *http.Request){
+ userID:=auth.UserIDFromContext(r.Context());ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
+ res,err:=h.DB.ExecContext(ctx,`UPDATE download_links SET revoked_at=now() WHERE id=$1 AND media_file_id=$2 AND user_id=$3 AND revoked_at IS NULL`,r.PathValue("linkId"),r.PathValue("id"),userID)
+ if err!=nil{writeError(w,500,"link_revoke_failed");return};n,_:=res.RowsAffected();if n==0{writeError(w,404,"link_not_found");return};w.WriteHeader(http.StatusNoContent)
 }
 func(h Handler)download(w http.ResponseWriter,r *http.Request){
  if h.DB==nil{http.Error(w,"download service unavailable",http.StatusServiceUnavailable);return}
