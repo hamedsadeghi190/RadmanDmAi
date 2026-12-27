@@ -15,11 +15,22 @@ type queueEvent struct { JobID string `json:"job_id"` }
 func (w Worker) RunWithRabbitMQ(ctx context.Context, url string, logger *slog.Logger) {
 	if logger == nil { logger = slog.Default() }
 	pollTicker := time.NewTicker(5*time.Second); defer pollTicker.Stop()
+	retentionTicker := time.NewTicker(24*time.Hour); defer retentionTicker.Stop()
+	cleanupTicker := time.NewTicker(15*time.Second); defer cleanupTicker.Stop()
+	if err := w.runRetentionSweep(ctx, logger); err != nil { logger.Error("initial media retention sweep failed", "error", err) }
+	if err := w.processDeletionBatch(ctx, logger); err != nil { logger.Error("initial media object cleanup failed", "error", err) }
+
 	for ctx.Err() == nil {
 		conn, err := amqp.Dial(url)
 		if err != nil {
 			logger.Warn("media worker cannot connect to RabbitMQ; polling PostgreSQL as fallback", "error", err)
 			_ = w.runBatch(ctx)
+			select {
+			case <-retentionTicker.C:
+				if sweepErr := w.runRetentionSweep(ctx, logger); sweepErr != nil { logger.Error("media retention sweep failed", "error", sweepErr) }
+			default:
+			}
+			_ = w.processDeletionBatch(ctx, logger)
 			if !waitContext(ctx,5*time.Second) { return }
 			continue
 		}
@@ -40,6 +51,10 @@ func (w Worker) RunWithRabbitMQ(ctx context.Context, url string, logger *slog.Lo
 			case <-ctx.Done(): session=false
 			case <-pollTicker.C:
 				if err:=w.runBatch(ctx);err!=nil{logger.Error("media worker fallback poll failed","error",err)}
+			case <-retentionTicker.C:
+				if err:=w.runRetentionSweep(ctx,logger);err!=nil{logger.Error("media retention sweep failed","error",err)}
+			case <-cleanupTicker.C:
+				if err:=w.processDeletionBatch(ctx,logger);err!=nil{logger.Error("media object cleanup failed","error",err)}
 			case delivery,ok:=<-deliveries:
 				if !ok { session=false; continue }
 				var event queueEvent
