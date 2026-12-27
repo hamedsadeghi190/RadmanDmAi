@@ -7,21 +7,21 @@ import { CreatedDownloadLink, MediaFile, MediaService } from '../../core/media.s
  selector:'app-media-library',standalone:true,imports:[MatIconModule,DatePipe,DecimalPipe],changeDetection:ChangeDetectionStrategy.OnPush,
  template:`
   <section class="page-heading"><div><p class="eyebrow">ASSET STORAGE</p><h1>Media library</h1><p class="muted">Browse media retrieved through authorized Instagram message attachments.</p></div><button class="icon-button" type="button" (click)="load()" [disabled]="loading()" aria-label="Refresh media"><mat-icon>refresh</mat-icon></button></section>
-  @if(error()){<div class="inline-error" role="alert">{{error()}}</div>}
-  @if(notice()){<div class="success-notice" role="status">{{notice()}}</div>}
+  @if (error()){<div class="inline-error" role="alert">{{error()}}</div>}
+  @if (notice()){<div class="success-notice" role="status">{{notice()}}</div>}
   <section class="panel media-panel">
    <div class="panel-heading"><div><h2>Stored files</h2><p class="muted">Download links are private, expire automatically, and can be limited to one use.</p></div><span class="account-count">{{files().length}} files</span></div>
-   @if(loading()){<div class="account-empty"><mat-icon>sync</mat-icon><p>Loading media library…</p></div>}
+   @if (loading()){<div class="account-empty"><mat-icon>sync</mat-icon><p>Loading media library…</p></div>}
    @else if(files().length===0){<div class="account-empty"><div class="empty-icon"><mat-icon>perm_media</mat-icon></div><h3>No media files yet</h3><p>Authorized image and video attachments will appear here after processing.</p></div>}
    @else{
     <div class="media-grid">
-     @for(file of files();track file.id){
+     @for (file of files(); track file.id){
       <article class="media-card">
        <div class="media-preview"><mat-icon>{{file.kind==='video'?'videocam':'image'}}</mat-icon><span>{{file.kind}}</span></div>
        <div class="media-info"><strong>{{file.mimeType}}</strong><small>{{file.sizeBytes/1048576|number:'1.2-2'}} MB · {{file.createdAt|date:'mediumDate'}}</small></div>
-       @if(linkFor(file.id);as link){
+       @if (linkFor(file.id); as link){
         <div class="link-result"><span>Link expires {{link.expiresAt|date:'short'}}</span><button type="button" (click)="copy(link.url)"><mat-icon>content_copy</mat-icon> Copy link</button></div>
-       }@else{
+       } @else{
         <button class="media-action" type="button" (click)="createLink(file)" [disabled]="busyId()===file.id"><mat-icon>link</mat-icon>{{busyId()===file.id?'Generating…':'Generate download link'}}</button>
        }
        <button class="media-delete" type="button" (click)="remove(file)" [disabled]="busyId()===file.id"><mat-icon>delete_outline</mat-icon> Delete</button>
