@@ -14,8 +14,8 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 
 - Backend: Go 1.27, REST API, modular / Clean Architecture foundations
 - Frontend: Angular 22, strict TypeScript, standalone components, Angular Material, Tailwind CSS
-- Data: PostgreSQL, Redis-backed authentication rate limiting
-- Infrastructure: Redis-backed authentication rate limiting; RabbitMQ is provisioned in Docker Compose, but job dispatch is still pending
+- Data: PostgreSQL, Redis-backed authentication rate limiting, RabbitMQ durable media queue
+- Infrastructure: Redis-backed authentication rate limiting, PostgreSQL transactional outbox, RabbitMQ publisher confirms, dedicated media worker, and dead-letter queue
 - Storage: local filesystem worker; S3-compatible adapter is pending
 - Deployment: Docker Compose, Nginx, Linux
 - API contract: OpenAPI 3.1 in api/openapi.yaml
@@ -28,7 +28,7 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 - Meta webhook challenge verification, raw-body HMAC-SHA256 validation, durable idempotent event storage
 - Background normalization of supported incoming message webhook events into tenant-scoped messages and attachment metadata
 - Instagram post/Reel URL classification; shared post URLs without authorized media bytes are marked for manual review
-- Media worker with HTTPS-only Meta CDN host allowlist, public-IP DNS checks, redirects disabled, file size/signature validation, retry scheduling, and local storage
+- Media worker with HTTPS-only Meta CDN host allowlist, public-IP DNS checks, redirects disabled, file size/signature validation, retry scheduling, and local storage; worker runs as a separate process and consumes durable RabbitMQ messages
 - Expiring tokenized download links with optional maximum download count, link revocation on deletion, and tenant-scoped media management
 - Angular login/registration, dashboard metrics, Instagram accounts, DM inbox, and media library screens
 
@@ -40,7 +40,7 @@ Only eligible Professional accounts and permissions approved by Meta are support
 
 ## Next engineering milestones
 
-1. Complete RabbitMQ outbox/dispatcher and dedicated worker process; add dead-letter handling and observability.
+1. Add queue metrics, alerting, and integration tests for outbox publishing, redelivery, and dead-letter handling.
 2. Finish media retention, S3-compatible storage, signed-link audit, and cleanup scheduling.
 3. Add real-time inbox updates, advanced filtering, and scalable pagination.
 4. Complete audit events, remote permission revocation, and remaining security hardening.

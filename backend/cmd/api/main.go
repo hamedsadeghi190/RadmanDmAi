@@ -20,6 +20,7 @@ import (
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/jobs"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/media"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/messages"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/outbox"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/ratelimit"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/secure"
@@ -45,7 +46,7 @@ func main(){
  dashboard.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  media.Handler{DB:db,StorageRoot:cfg.StorageLocalPath,PublicBaseURL:cfg.PublicDownloadBaseURL}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
- workerCtx,stopWorkers:=context.WithCancel(context.Background());if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger);go instagram.RunTokenRefresher(workerCtx,db,encryptionKey,cfg.MetaGraphVersion,logger);go (media.Worker{DB:db,StorageRoot:cfg.StorageLocalPath,MaxBytes:cfg.MaxMediaFileBytes}).Run(workerCtx)}
+ workerCtx,stopWorkers:=context.WithCancel(context.Background());if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger);go instagram.RunTokenRefresher(workerCtx,db,encryptionKey,cfg.MetaGraphVersion,logger);if cfg.RabbitMQURL!=""{go (outbox.Dispatcher{DB:db,URL:cfg.RabbitMQURL,Logger:logger}).Run(workerCtx)}}
  server:=&http.Server{Addr:cfg.HTTPAddr,Handler:requestLog(logger,mux),ReadHeaderTimeout:cfg.ReadTimeout,ReadTimeout:cfg.ReadTimeout,WriteTimeout:cfg.WriteTimeout,IdleTimeout:60*time.Second}
  go func(){logger.Info("API listening","address",cfg.HTTPAddr,"environment",cfg.Environment);if err:=server.ListenAndServe();err!=nil&&!errors.Is(err,http.ErrServerClosed){logger.Error("HTTP server failed","error",err);os.Exit(1)}}()
  stop:=make(chan os.Signal,1);signal.Notify(stop,syscall.SIGINT,syscall.SIGTERM);<-stop;stopWorkers()

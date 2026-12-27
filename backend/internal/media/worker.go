@@ -23,7 +23,7 @@ type job struct { ID,UserID,AccountID,MessageID,SourceURL string; Attempts,MaxAt
 type safeDialer struct { dialer net.Dialer }
 
 func (w Worker) Run(ctx context.Context){
- interval:=2*time.Second;ticker:=time.NewTicker(interval);defer ticker.Stop()
+ ticker:=time.NewTicker(2*time.Second);defer ticker.Stop()
  for{select{case<-ctx.Done():return;case<-ticker.C:if err:=w.runBatch(ctx);err!=nil{fmt.Printf("media worker batch error: %v\n",err)}}}
 }
 func (w Worker) runBatch(ctx context.Context)error{
@@ -33,7 +33,17 @@ func (w Worker) runBatch(ctx context.Context)error{
  jobs:=make([]job,0,4);for rows.Next(){var j job;if err:=rows.Scan(&j.ID,&j.UserID,&j.AccountID,&j.MessageID,&j.SourceURL,&j.Attempts,&j.MaxAttempts);err!=nil{rows.Close();return err};jobs=append(jobs,j)};if err:=rows.Err();err!=nil{rows.Close();return err};rows.Close()
  for i:=range jobs{if _,err:=tx.ExecContext(ctx,`UPDATE media_processing_jobs SET status='processing',attempts=attempts+1,started_at=now(),updated_at=now() WHERE id=$1`,jobs[i].ID);err!=nil{return err};jobs[i].Attempts++}
  if err:=tx.Commit();err!=nil{return err}
- for _,j:=range jobs{if err:=w.process(ctx,j);err!=nil{w.fail(ctx,j,err)}}
+ for _,j:=range jobs{if err:=w.process(ctx,j);err!=nil{if failErr:=w.fail(ctx,j,err);failErr!=nil{return failErr}}}
+ return nil
+}
+func (w Worker) RunJob(ctx context.Context,jobID string)error{
+ tx,err:=w.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+ var j job
+ err=tx.QueryRowContext(ctx,`SELECT id::text,user_id::text,COALESCE(instagram_account_id::text,''),COALESCE(message_id::text,''),source_url,attempts,max_attempts FROM media_processing_jobs WHERE id=$1 AND status='queued' AND (next_attempt_at IS NULL OR next_attempt_at<=now()) FOR UPDATE SKIP LOCKED`,jobID).Scan(&j.ID,&j.UserID,&j.AccountID,&j.MessageID,&j.SourceURL,&j.Attempts,&j.MaxAttempts)
+ if err==sql.ErrNoRows{return nil};if err!=nil{return err}
+ if _,err=tx.ExecContext(ctx,`UPDATE media_processing_jobs SET status='processing',attempts=attempts+1,started_at=now(),updated_at=now() WHERE id=$1`,j.ID);err!=nil{return err}
+ j.Attempts++;if err=tx.Commit();err!=nil{return err}
+ if err=w.process(ctx,j);err!=nil{return w.fail(ctx,j,err)}
  return nil
 }
 func (w Worker) process(ctx context.Context,j job)error{
@@ -65,12 +75,13 @@ func (w Worker) process(ctx context.Context,j job)error{
 type permanentError struct{err error}
 func(e permanentError)Error()string{return e.err.Error()}
 func(e permanentError)Unwrap()error{return e.err}
-func(w Worker)fail(ctx context.Context,j job,cause error){
- if ctx.Err()!=nil{return}
- if _,ok:=cause.(permanentError);ok{_,_=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='failed',last_error=$2,finished_at=now(),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500));return}
- if j.Attempts>=j.MaxAttempts{_,_=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='failed',last_error=$2,finished_at=now(),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500));return}
+func(w Worker)fail(ctx context.Context,j job,cause error)error{
+ if ctx.Err()!=nil{return ctx.Err()}
+ if _,ok:=cause.(permanentError);ok{_,err:=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='failed',last_error=$2,finished_at=now(),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500));return err}
+ if j.Attempts>=j.MaxAttempts{_,err:=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='failed',last_error=$2,finished_at=now(),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500));return err}
  delay:=time.Duration(1<<min(j.Attempts,8))*time.Second
- _,_=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='queued',last_error=$2,next_attempt_at=now()+($3 * interval '1 second'),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500),int(delay.Seconds()))
+ _,err:=w.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='queued',last_error=$2,next_attempt_at=now()+($3 * interval '1 second'),updated_at=now() WHERE id=$1`,j.ID,truncate(cause.Error(),500),int(delay.Seconds()))
+ return err
 }
 func validateMediaURL(ctx context.Context,raw string)error{
  u,err:=url.Parse(raw);if err!=nil{return err};if u.Scheme!="https"||u.User!=nil||u.Hostname()==""||(u.Port()!=""&&u.Port()!="443"){return fmt.Errorf("media URL must be HTTPS on the default port")}

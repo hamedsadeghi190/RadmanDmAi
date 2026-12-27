@@ -36,7 +36,7 @@ func(h Handler)detail(w http.ResponseWriter,r *http.Request){
 }
 func(h Handler)retry(w http.ResponseWriter,r *http.Request){
  userID:=auth.UserIDFromContext(r.Context());ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
- res,err:=h.DB.ExecContext(ctx,`UPDATE media_processing_jobs SET status='queued',attempts=0,last_error=NULL,started_at=NULL,finished_at=NULL,next_attempt_at=NULL,updated_at=now() WHERE id=$1 AND user_id=$2 AND status='failed'`,r.PathValue("id"),userID)
+ res,err:=h.DB.ExecContext(ctx,`WITH retried AS (UPDATE media_processing_jobs SET status='queued',attempts=0,last_error=NULL,started_at=NULL,finished_at=NULL,next_attempt_at=NULL,updated_at=now() WHERE id=$1 AND user_id=$2 AND status='failed' RETURNING id) INSERT INTO outbox_events(event_type,aggregate_id,payload) SELECT 'media.process',id,jsonb_build_object('job_id',id::text) FROM retried`,r.PathValue("id"),userID)
  if err!=nil{writeError(w,500,"job_retry_failed");return};n,_:=res.RowsAffected();if n==0{writeError(w,409,"job_not_retryable");return};w.WriteHeader(http.StatusAccepted)
 }
 func(h Handler)cancel(w http.ResponseWriter,r *http.Request){
