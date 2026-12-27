@@ -75,6 +75,7 @@ func(h Handler)delete(w http.ResponseWriter,r *http.Request){
  if path,e:=h.storagePath(key);e==nil{_=os.Remove(path)};w.WriteHeader(http.StatusNoContent)
 }
 func(h Handler)download(w http.ResponseWriter,r *http.Request){
+ if h.DB==nil{http.Error(w,"download service unavailable",http.StatusServiceUnavailable);return}
  token:=r.PathValue("token");if token==""{http.NotFound(w,r);return};hash:=sha256.Sum256([]byte(token));ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
  tx,err:=h.DB.BeginTx(ctx,nil);if err!=nil{http.Error(w,"download unavailable",503);return};defer tx.Rollback()
  var key,contentType string;var size int64
