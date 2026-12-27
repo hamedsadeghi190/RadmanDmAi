@@ -235,7 +235,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "204": { description: Media deleted }
+        "202": { description: Media tombstoned, download links revoked, and physical object deletion queued for asynchronous cleanup }
         "404": { description: Media not found }
   /api/v1/media/{id}/generate-link:
     post:
