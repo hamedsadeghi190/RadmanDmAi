@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { InstagramAccount, InstagramService } from '../../core/instagram.service';
 
 @Component({
   selector: 'app-accounts',
   standalone: true,
-  imports: [MatIconModule, DatePipe],
+  imports: [MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-heading">
