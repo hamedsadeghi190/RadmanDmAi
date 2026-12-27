@@ -28,6 +28,7 @@ func (w Worker) Run(ctx context.Context){
 }
 func (w Worker) runBatch(ctx context.Context)error{
  tx,err:=w.DB.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+ if _,err=tx.ExecContext(ctx,`UPDATE media_processing_jobs SET status=CASE WHEN attempts>=max_attempts THEN 'failed' ELSE 'queued' END,started_at=NULL,updated_at=now(),last_error=COALESCE(last_error,'Worker lease expired') WHERE status='processing' AND started_at<now()-interval '10 minutes'`);err!=nil{return err}
  rows,err:=tx.QueryContext(ctx,`SELECT id::text,user_id::text,COALESCE(instagram_account_id::text,''),COALESCE(message_id::text,''),source_url,attempts,max_attempts FROM media_processing_jobs WHERE status='queued' AND (next_attempt_at IS NULL OR next_attempt_at<=now()) ORDER BY created_at LIMIT 4 FOR UPDATE SKIP LOCKED`);if err!=nil{return err}
  jobs:=make([]job,0,4);for rows.Next(){var j job;if err:=rows.Scan(&j.ID,&j.UserID,&j.AccountID,&j.MessageID,&j.SourceURL,&j.Attempts,&j.MaxAttempts);err!=nil{rows.Close();return err};jobs=append(jobs,j)};if err:=rows.Err();err!=nil{rows.Close();return err};rows.Close()
  for i:=range jobs{if _,err:=tx.ExecContext(ctx,`UPDATE media_processing_jobs SET status='processing',attempts=attempts+1,started_at=now(),updated_at=now() WHERE id=$1`,jobs[i].ID);err!=nil{return err};jobs[i].Attempts++}
