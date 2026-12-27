@@ -6,5 +6,6 @@ export const routes: Routes = [
  { path:'login',loadComponent:()=>import('./pages/login/login.component').then(m=>m.LoginComponent) },
  { path:'dashboard',canActivate:[authGuard],loadComponent:()=>import('./pages/dashboard/dashboard.component').then(m=>m.DashboardComponent) },
  { path:'accounts',canActivate:[authGuard],loadComponent:()=>import('./pages/accounts/accounts.component').then(m=>m.AccountsComponent) },
+ { path:'inbox',canActivate:[authGuard],loadComponent:()=>import('./pages/inbox/inbox.component').then(m=>m.InboxComponent) },
  { path:'**',redirectTo:'dashboard' }
 ];
