@@ -18,6 +18,8 @@ export class SettingsService {
     return firstValueFrom(this.http.get<UserPreferences>('/api/v1/settings'));
   }
   async update(value: Pick<UserPreferences, 'locale' | 'theme' | 'mediaRetentionDays'>): Promise<UserPreferences> {
-    return firstValueFrom(this.http.put<UserPreferences>('/api/v1/settings', value));
+    const saved = await firstValueFrom(this.http.put<UserPreferences>('/api/v1/settings', value));
+    this.apply(saved);
+    return saved;
   }
 }
