@@ -20,7 +20,7 @@ import { CreatedDownloadLink, MediaFile, MediaService } from '../../core/media.s
        <div class="media-preview"><mat-icon>{{file.kind==='video'?'videocam':'image'}}</mat-icon><span>{{file.kind}}</span></div>
        <div class="media-info"><strong>{{file.mimeType}}</strong><small>{{file.sizeBytes/1048576|number:'1.2-2'}} MB · {{file.createdAt|date:'mediumDate'}}</small></div>
        @if (linkFor(file.id); as link){
-        <div class="link-result"><span>Link expires {{link.expiresAt|date:'short'}}</span><button type="button" (click)="copy(link.url)"><mat-icon>content_copy</mat-icon> Copy link</button></div>
+        <div class="link-result"><span>Link expires {{link.expiresAt|date:'short'}}</span><div class="link-actions"><button type="button" (click)="copy(link.url)"><mat-icon>content_copy</mat-icon> Copy link</button><button type="button" (click)="revoke(file,link)"><mat-icon>link_off</mat-icon> Revoke</button></div></div>
        } @else{
         <button class="media-action" type="button" (click)="createLink(file)" [disabled]="busyId()===file.id"><mat-icon>link</mat-icon>{{busyId()===file.id?'Generating…':'Generate download link'}}</button>
        }
@@ -44,6 +44,7 @@ export class MediaLibraryComponent implements OnInit {
  linkFor(id:string):CreatedDownloadLink|undefined{return this.links()[id];}
  async load():Promise<void>{this.loading.set(true);this.error.set('');try{this.files.set(await this.media.list());}catch{this.error.set('Could not load stored media.');}finally{this.loading.set(false);}}
  async createLink(file:MediaFile):Promise<void>{this.busyId.set(file.id);this.error.set('');this.notice.set('');try{const link=await this.media.generateLink(file.id,24,1);this.links.update(current=>({...current,[file.id]:link}));this.notice.set('A one-time download link was generated.');}catch{this.error.set('Could not generate a secure download link.');}finally{this.busyId.set('');}}
+ async revoke(file:MediaFile,link:CreatedDownloadLink):Promise<void>{this.busyId.set(file.id);try{await this.media.revokeLink(file.id,link.id);this.links.update(current=>{const next={...current};delete next[file.id];return next;});this.notice.set("Download link revoked.");}catch{this.error.set("Could not revoke this download link.");}finally{this.busyId.set("");}}
  async copy(value:string):Promise<void>{try{await navigator.clipboard.writeText(value);this.notice.set('Download link copied to clipboard.');}catch{this.error.set('Clipboard access is unavailable in this browser context.');}}
  async remove(file:MediaFile):Promise<void>{if(!window.confirm('Delete this stored media file and revoke its download links?'))return;this.busyId.set(file.id);this.error.set('');try{await this.media.delete(file.id);this.files.update(items=>items.filter(item=>item.id!==file.id));this.links.update(items=>{const next={...items};delete next[file.id];return next;});this.notice.set('Media file deleted and its links revoked.');}catch{this.error.set('Could not delete this media file.');}finally{this.busyId.set('');}}
 }
