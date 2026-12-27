@@ -21,7 +21,7 @@ import (
 
 type Config struct { AppID,AppSecret,RedirectURI,GraphVersion,FrontendURL string; EncryptionKey []byte }
 type Handler struct { DB *sql.DB; Config Config; Client *http.Client }
-type tokenResponse struct { AccessToken string `json:"access_token"`; UserID string `json:"user_id"`; ExpiresIn int64 `json:"expires_in"`; TokenType string `json:"token_type"` }
+type tokenResponse struct { AccessToken string `json:"access_token"`; ExpiresIn int64 `json:"expires_in"`; TokenType string `json:"token_type"` }
 type profileResponse struct { UserID string `json:"user_id"`; ID string `json:"id"`; Username string `json:"username"`; AccountType string `json:"account_type"` }
 
 func (h Handler) Register(mux *http.ServeMux,requireAuth func(http.Handler)http.Handler){
@@ -38,7 +38,7 @@ func (h Handler) connect(w http.ResponseWriter,r *http.Request){
  ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
  if _,err:=h.DB.ExecContext(ctx,`INSERT INTO instagram_oauth_states(state_hash,user_id,expires_at) VALUES($1,$2,$3)`,hash[:],userID,time.Now().Add(10*time.Minute));err!=nil{http.Error(w,"could not start authorization",500);return}
  q:=url.Values{};q.Set("client_id",h.Config.AppID);q.Set("redirect_uri",h.Config.RedirectURI);q.Set("response_type","code");q.Set("scope","instagram_business_basic,instagram_business_manage_messages");q.Set("state",state);q.Set("enable_fb_login","0");q.Set("force_authentication","1")
- http.Redirect(w,r,"https://www.instagram.com/oauth/authorize?"+q.Encode(),http.StatusFound)
+ writeJSON(w,http.StatusOK,map[string]string{"authorizationUrl":"https://www.instagram.com/oauth/authorize?"+q.Encode()})
 }
 func (h Handler) callback(w http.ResponseWriter,r *http.Request){
  if r.URL.Query().Get("error")!=""{http.Error(w,"Instagram authorization was not completed",http.StatusBadRequest);return}
