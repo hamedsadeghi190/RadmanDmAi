@@ -5,6 +5,7 @@ import (
  "database/sql"
  "encoding/json"
  "fmt"
+ "io"
  "log/slog"
  "net/http"
  "net/url"
@@ -43,6 +44,6 @@ func refreshInstagramToken(ctx context.Context,token,version string)(refreshResu
  req,err:=http.NewRequestWithContext(ctx,http.MethodGet,"https://graph.instagram.com/"+version+"/refresh_access_token?"+q.Encode(),nil);if err!=nil{return refreshResult{},err}
  client:=&http.Client{Timeout:15*time.Second};resp,err:=client.Do(req);if err!=nil{return refreshResult{},err};defer resp.Body.Close()
  if resp.StatusCode<200||resp.StatusCode>=300{return refreshResult{},fmt.Errorf("Meta token refresh returned HTTP %d",resp.StatusCode)}
- var result refreshResult;if err:=json.NewDecoder(http.MaxBytesReader(nil,resp.Body,1<<20)).Decode(&result);err!=nil{return refreshResult{},err};if result.AccessToken==""||result.ExpiresIn<=0{return refreshResult{},fmt.Errorf("Meta returned incomplete refreshed token")};return result,nil
+ var result refreshResult;if err:=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&result);err!=nil{return refreshResult{},err};if result.AccessToken==""||result.ExpiresIn<=0{return refreshResult{},fmt.Errorf("Meta returned incomplete refreshed token")};return result,nil
 }
 func markReauthorization(ctx context.Context,db *sql.DB,id string){_,_=db.ExecContext(ctx,`UPDATE instagram_accounts SET status='reauthorization_required',updated_at=now() WHERE id=$1`,id)}
