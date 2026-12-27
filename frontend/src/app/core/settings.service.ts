@@ -13,6 +13,12 @@ export interface UserPreferences {
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
+  private systemThemeQuery: MediaQueryList | null = null;
+  private readonly systemThemeListener = (event: MediaQueryListEvent): void => {
+    if (this.document.documentElement.dataset['themePreference'] === 'system') {
+      this.document.documentElement.dataset['theme'] = event.matches ? 'dark' : 'light';
+    }
+  };
   constructor(private readonly http: HttpClient) {}
   async get(): Promise<UserPreferences> {
     return firstValueFrom(this.http.get<UserPreferences>('/api/v1/settings'));
