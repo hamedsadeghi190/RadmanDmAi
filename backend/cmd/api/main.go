@@ -14,20 +14,22 @@ import (
 
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/auth"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/config"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/instagram"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/secure"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/webhook"
 )
-
 func main(){
- logger:=slog.New(slog.NewJSONHandler(os.Stdout,nil))
- cfg,err:=config.Load();if err!=nil{logger.Error("configuration failed","error",err);os.Exit(1)}
+ logger:=slog.New(slog.NewJSONHandler(os.Stdout,nil));cfg,err:=config.Load();if err!=nil{logger.Error("configuration failed","error",err);os.Exit(1)}
  var db *sql.DB
  if cfg.DatabaseURL!=""{ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);db,err=platform.OpenDatabase(ctx,cfg.DatabaseURL);if err==nil{err=platform.Migrate(ctx,db)};cancel();if err!=nil{logger.Error("database initialization failed","error",err);os.Exit(1)};defer db.Close()}else{logger.Warn("DATABASE_URL is empty; persistence and authenticated endpoints are unavailable")}
  mux:=http.NewServeMux()
- mux.HandleFunc("GET /health/live",func(w http.ResponseWriter,_ *http.Request){writeJSON(w,http.StatusOK,map[string]any{"status":"ok","service":"radmandm-api","time":time.Now().UTC()})})
- mux.HandleFunc("GET /health/ready",func(w http.ResponseWriter,r *http.Request){if db==nil{writeJSON(w,http.StatusServiceUnavailable,map[string]string{"status":"not_ready","reason":"database_not_configured"});return};ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.PingContext(ctx);err!=nil{writeJSON(w,http.StatusServiceUnavailable,map[string]string{"status":"not_ready"});return};writeJSON(w,http.StatusOK,map[string]string{"status":"ready"})})
+ mux.HandleFunc("GET /health/live",func(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"status":"ok","service":"radmandm-api","time":time.Now().UTC()})})
+ mux.HandleFunc("GET /health/ready",func(w http.ResponseWriter,r *http.Request){if db==nil{writeJSON(w,503,map[string]string{"status":"not_ready","reason":"database_not_configured"});return};ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.PingContext(ctx);err!=nil{writeJSON(w,503,map[string]string{"status":"not_ready"});return};writeJSON(w,200,map[string]string{"status":"ready"})})
  authService:=auth.Service{DB:db,Secret:[]byte(cfg.JWTSecret),Issuer:cfg.JWTIssuer,AccessTTL:cfg.AccessTokenTTL,RefreshTTL:cfg.RefreshTokenTTL}
- auth.Handler{Service:authService}.Register(mux)
+ authHandler:=auth.Handler{Service:authService};authHandler.Register(mux)
+ encryptionKey,keyErr:=secure.DecodeAESKey(cfg.MetaTokenEncryptionKey);if keyErr!=nil&&cfg.MetaTokenEncryptionKey!=""{logger.Error("invalid META_TOKEN_ENCRYPTION_KEY","error",keyErr);os.Exit(1)}
+ instagram.Handler{DB:db,Config:instagram.Config{AppID:cfg.MetaAppID,AppSecret:cfg.MetaAppSecret,RedirectURI:cfg.MetaRedirectURI,GraphVersion:cfg.MetaGraphVersion,FrontendURL:cfg.FrontendURL,EncryptionKey:encryptionKey}}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
  server:=&http.Server{Addr:cfg.HTTPAddr,Handler:requestLog(logger,mux),ReadHeaderTimeout:cfg.ReadTimeout,ReadTimeout:cfg.ReadTimeout,WriteTimeout:cfg.WriteTimeout,IdleTimeout:60*time.Second}
  go func(){logger.Info("API listening","address",cfg.HTTPAddr,"environment",cfg.Environment);if err:=server.ListenAndServe();err!=nil&&!errors.Is(err,http.ErrServerClosed){logger.Error("HTTP server failed","error",err);os.Exit(1)}}()
