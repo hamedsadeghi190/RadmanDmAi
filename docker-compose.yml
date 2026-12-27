@@ -40,6 +40,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       API_PORT: "8080"
       DATABASE_URL: postgres://radman:${POSTGRES_PASSWORD:-radman_dev_password}@postgres:5432/radmandm?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_ISSUER: ${JWT_ISSUER:-radmandm}
       META_APP_ID: ${META_APP_ID:-}
@@ -57,6 +58,7 @@ services:
     volumes: [media_data:/app/data/media]
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     restart: unless-stopped
   frontend:
     build: { context: ./frontend, dockerfile: Dockerfile }
