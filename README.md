@@ -42,8 +42,8 @@ Only eligible Professional accounts and permissions approved by Meta are support
 
 1. Complete RabbitMQ outbox/dispatcher and dedicated worker process; add dead-letter handling and observability.
 2. Finish media retention, S3-compatible storage, signed-link audit, and cleanup scheduling.
-3. Add full processing jobs API/UI, real-time inbox updates, filtering, and pagination.
-4. Add rate limiting, audit events, token refresh/revocation lifecycle, and security hardening.
+3. Add real-time inbox updates, advanced filtering, and scalable pagination.
+4. Complete audit events, remote permission revocation, and remaining security hardening.
 5. Add integration/E2E tests, verify Meta OAuth/webhooks with approved test accounts, and complete App Review.
 6. Validate Docker builds and CI on the configured Go/Node toolchains; add production Nginx/TLS, backups, metrics, and deployment runbooks.
 
