@@ -14,8 +14,8 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 
 - Backend: Go 1.27, REST API, modular / Clean Architecture foundations
 - Frontend: Angular 22, strict TypeScript, standalone components, Angular Material, Tailwind CSS
-- Data: PostgreSQL
-- Infrastructure: Redis and RabbitMQ services in Docker Compose; RabbitMQ-based dispatch is still pending
+- Data: PostgreSQL, Redis-backed authentication rate limiting
+- Infrastructure: Redis-backed authentication rate limiting; RabbitMQ is provisioned in Docker Compose, but job dispatch is still pending
 - Storage: local filesystem worker; S3-compatible adapter is pending
 - Deployment: Docker Compose, Nginx, Linux
 - API contract: OpenAPI 3.1 in api/openapi.yaml
