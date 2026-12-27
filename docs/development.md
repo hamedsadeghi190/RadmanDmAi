@@ -59,3 +59,7 @@ npm start
 - Media processing only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
 - Media persistence is behind an object-store interface. STORAGE_DRIVER=local uses the shared Docker media volume; STORAGE_DRIVER=s3 uses AWS S3 or MinIO with path-style-compatible endpoint support and a bucket created at startup. Keep the bucket private; downloads are streamed through the authenticated application endpoint. Automated retention cleanup and bucket lifecycle policy remain pending.
 - CI runs Go tests, Go vet, the Angular production build, and the API/worker Docker image build. Docker Compose runtime integration and service-to-service smoke tests remain pending.
+
+### Media retention and object cleanup
+
+Each tenant can configure `user_settings.media_retention_days` (1–3650 days); accounts without a settings row use the 90-day default. The worker periodically tombstones expired media, revokes its download links, adjusts storage usage, writes an audit event, and enqueues physical object deletion in the database transaction. User-initiated media deletion uses the same durable cleanup queue. Physical deletion is delayed by 10 minutes to avoid racing active downloads; failed object-store deletions are retried with bounded exponential backoff, and expired worker leases are reclaimed after a crash. Cleanup queue rows are removed only after the object store confirms deletion.

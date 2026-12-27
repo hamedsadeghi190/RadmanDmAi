@@ -55,3 +55,7 @@ See docs/development.md and docs/meta-integration.md.
 ## License
 
 No license has been selected yet. All rights reserved until a license is added.
+
+### Media retention and object cleanup
+
+Each tenant can configure `user_settings.media_retention_days` (1–3650 days); accounts without a settings row use the 90-day default. The worker periodically tombstones expired media, revokes its download links, adjusts storage usage, writes an audit event, and enqueues physical object deletion in the database transaction. User-initiated media deletion uses the same durable cleanup queue. Physical deletion is delayed by 10 minutes to avoid racing active downloads; failed object-store deletions are retried with bounded exponential backoff, and expired worker leases are reclaimed after a crash. Cleanup queue rows are removed only after the object store confirms deletion.

@@ -74,15 +74,18 @@ func(h Handler)delete(w http.ResponseWriter,r *http.Request){
  if err==sql.ErrNoRows{writeError(w,404,"media_not_found");return};if err!=nil{writeError(w,500,"media_delete_failed");return}
  if _,err=tx.ExecContext(ctx,`UPDATE media_files SET deleted_at=now() WHERE id=$1 AND user_id=$2`,r.PathValue("id"),userID);err==nil{_,err=tx.ExecContext(ctx,`UPDATE download_links SET revoked_at=now() WHERE media_file_id=$1 AND user_id=$2 AND revoked_at IS NULL`,r.PathValue("id"),userID)}
  if err==nil{_,err=tx.ExecContext(ctx,`UPDATE storage_usage SET bytes_used=GREATEST(0,bytes_used-$2),updated_at=now() WHERE user_id=$1`,userID,size)}
+ if err==nil{_,err=tx.ExecContext(ctx,`INSERT INTO media_object_deletions(media_file_id,storage_key,available_at) VALUES($1,$2,now()+interval '10 minutes') ON CONFLICT(storage_key) DO NOTHING`,r.PathValue("id"),key)}
+ if err==nil{_,err=tx.ExecContext(ctx,`INSERT INTO audit_logs(user_id,action,resource_type,resource_id,metadata) VALUES($1,'media.deleted','media_file',$2,jsonb_build_object('fileSizeBytes',$3))`,userID,r.PathValue("id"),size)}
  if err!=nil{writeError(w,500,"media_delete_failed");return};if err=tx.Commit();err!=nil{writeError(w,500,"media_delete_failed");return}
- // The database tombstone and revoked links are authoritative; physical cleanup is best-effort.
- _=h.store().Delete(context.Background(),key)
- w.WriteHeader(http.StatusNoContent)
+ // The database tombstone and cleanup task commit together; the worker retries object deletion.
+ w.WriteHeader(http.StatusAccepted)
 }
 func(h Handler)revokeLink(w http.ResponseWriter,r *http.Request){
  userID:=auth.UserIDFromContext(r.Context());ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
  res,err:=h.DB.ExecContext(ctx,`UPDATE download_links SET revoked_at=now() WHERE id=$1 AND media_file_id=$2 AND user_id=$3 AND revoked_at IS NULL`,r.PathValue("linkId"),r.PathValue("id"),userID)
- if err!=nil{writeError(w,500,"link_revoke_failed");return};n,_:=res.RowsAffected();if n==0{writeError(w,404,"link_not_found");return};w.WriteHeader(http.StatusNoContent)
+ if err!=nil{writeError(w,500,"link_revoke_failed");return};n,_:=res.RowsAffected();if n==0{writeError(w,404,"link_not_found");return}
+ _,_=h.DB.ExecContext(ctx,`INSERT INTO audit_logs(user_id,action,resource_type,resource_id) VALUES($1,'download_link.revoked','download_link',$2)`,userID,r.PathValue("linkId"))
+ w.WriteHeader(http.StatusNoContent)
 }
 func(h Handler)download(w http.ResponseWriter,r *http.Request){
  if h.DB==nil{http.Error(w,"download service unavailable",http.StatusServiceUnavailable);return}
