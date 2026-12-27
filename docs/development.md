@@ -15,6 +15,8 @@
 5. Add Meta app credentials and callback configuration when you are ready to test OAuth.
 6. Run docker compose up --build.
 
+The stack starts PostgreSQL, Redis, RabbitMQ, the Go API, a separate media worker, and the Angular frontend. The API owns webhook ingestion and the transactional outbox dispatcher. The worker consumes durable media-processing messages and also polls PostgreSQL as a recovery path if RabbitMQ is temporarily unavailable.
+
 ## Development endpoints
 
 | Service | URL |
@@ -27,20 +29,33 @@
 | Redis | localhost:6379 |
 | Public download endpoint | http://localhost:8080/downloads/{token} |
 
-The API applies embedded SQL migrations during startup. The webhook endpoint is /api/v1/webhooks/instagram; configure its public HTTPS URL and matching verify token in Meta App Dashboard before testing delivery. Set META_REDIRECT_URI to the exact public OAuth callback URL registered in Meta. In production, PUBLIC_DOWNLOAD_BASE_URL must be an HTTPS origin without a trailing /downloads path.
+The API and worker apply embedded SQL migrations during startup. The webhook endpoint is /api/v1/webhooks/instagram; configure its public HTTPS URL and matching verify token in Meta App Dashboard before testing delivery. Set META_REDIRECT_URI to the exact public OAuth callback URL registered in Meta. In production, PUBLIC_DOWNLOAD_BASE_URL must be an HTTPS origin without a trailing /downloads path.
 
 ## Run backend checks
 
-From the backend directory, run go test ./... and go vet ./....
+From the backend directory, run:
+
+```sh
+go mod tidy
+go test ./...
+go vet ./...
+```
 
 ## Run frontend
 
-From the frontend directory, run npm install and npm start.
+From the frontend directory, run:
+
+```sh
+npm install
+npm start
+```
 
 ## Current implementation boundaries
 
 - Account authentication and Instagram OAuth routes are implemented, but live OAuth must be validated against a configured Meta app and eligible test account.
-- Webhook deliveries are persisted and normalized asynchronously by a PostgreSQL-backed worker. Redis is used for fixed-window authentication rate limiting (20 requests per minute per source IP). RabbitMQ is provisioned in Compose but job dispatch through RabbitMQ/outbox is not yet wired.
-- Media jobs are processed by a DB-polling worker. It only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
+- Webhook deliveries are persisted and normalized asynchronously by a PostgreSQL-backed processor. Redis is used for fixed-window authentication rate limiting (20 requests per minute per source IP).
+- Media jobs are inserted with outbox events in the same PostgreSQL transaction. The dispatcher publishes persistent RabbitMQ messages with publisher confirms. The dedicated worker acknowledges successfully handled jobs, retries transient failures through the database schedule, and routes malformed queue messages to a dead-letter queue.
+- The worker also polls the database periodically, so a temporary RabbitMQ outage does not make queued media jobs permanently unavailable.
+- Media processing only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
 - The media library, expiring links, one-time limits, and local file serving are implemented. S3-compatible storage and automated retention cleanup remain pending.
-- The CI workflow is committed, but GitHub Actions has not yet reported a run for this repository. A successful build/test result must not be assumed.
+- CI runs Go tests, Go vet, and the Angular production build. Docker image builds and integration tests remain separate verification tasks.

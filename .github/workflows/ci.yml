@@ -33,6 +33,8 @@ jobs:
       - name: Vet
         working-directory: backend
         run: go vet ./...
+      - name: Build API and worker container image
+        run: docker build --tag radmandm-backend:ci ./backend
 
   frontend:
     name: Angular frontend
