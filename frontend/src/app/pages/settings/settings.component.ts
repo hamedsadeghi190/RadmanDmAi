@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AppLocale, AppTheme, SettingsService, UserPreferences } from '../../core/settings.service';
@@ -6,7 +7,7 @@ import { AppLocale, AppTheme, SettingsService, UserPreferences } from '../../cor
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule, MatIconModule],
+  imports: [FormsModule, MatIconModule, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="page-heading">

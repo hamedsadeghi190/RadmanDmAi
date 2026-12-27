@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -52,7 +53,7 @@ func (h Handler) update(w http.ResponseWriter, r *http.Request) {
 	var in updateRequest
 	if err := decoder.Decode(&in); err != nil { writeError(w, 400, "invalid_request_body"); return }
 	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, context.Canceled) && err == nil {
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		writeError(w, 400, "invalid_request_body"); return
 	}
 	if !valid(in) { writeError(w, 400, "invalid_settings"); return }
@@ -78,7 +79,7 @@ func (h Handler) update(w http.ResponseWriter, r *http.Request) {
 	})
 	if _, err = tx.ExecContext(ctx, `
 		INSERT INTO audit_logs(user_id,action,resource_type,resource_id,metadata)
-		VALUES($1,'settings.updated','user_settings',$1,$2::jsonb)`, userID, string(metadata)); err != nil {
+		VALUES($1,'settings.updated','user_settings',$1::text,$2::jsonb)`, userID, string(metadata)); err != nil {
 		writeError(w, 500, "settings_update_failed"); return
 	}
 	if err = tx.Commit(); err != nil { writeError(w, 500, "settings_update_failed"); return }
