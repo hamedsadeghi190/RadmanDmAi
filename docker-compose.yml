@@ -5,73 +5,60 @@ services:
       POSTGRES_DB: radmandm
       POSTGRES_USER: radman
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-radman_dev_password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U radman -d radmandm"]
       interval: 5s
       timeout: 3s
       retries: 10
-
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
+    ports: ["6379:6379"]
+    volumes: [redis_data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-
   rabbitmq:
     image: rabbitmq:4-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: radman
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-radman_dev_password}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmq_data:/var/lib/rabbitmq]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
-
   api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: { context: ./backend, dockerfile: Dockerfile }
     environment:
       APP_ENV: ${APP_ENV:-development}
       API_PORT: "8080"
       DATABASE_URL: postgres://radman:${POSTGRES_PASSWORD:-radman_dev_password}@postgres:5432/radmandm?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-radmandm}
+      META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
+      META_REDIRECT_URI: ${META_REDIRECT_URI:-http://localhost:8080/api/v1/instagram/callback}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v27.0}
+      META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8088}
       MAX_WEBHOOK_BODY_BYTES: ${MAX_WEBHOOK_BODY_BYTES:-1048576}
-    ports:
-      - "8080:8080"
+    ports: ["8080:8080"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres: { condition: service_healthy }
     restart: unless-stopped
-
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    ports:
-      - "8088:80"
-    depends_on:
-      - api
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    ports: ["8088:80"]
+    depends_on: [api]
     restart: unless-stopped
-
 volumes:
   postgres_data:
   redis_data:
