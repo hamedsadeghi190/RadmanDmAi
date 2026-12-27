@@ -14,7 +14,7 @@ import { AuthService } from './core/auth.service';
      <a routerLink="/dashboard" routerLinkActive="active" class="nav-item"><mat-icon>grid_view</mat-icon><span>Overview</span></a>
      <a routerLink="/accounts" routerLinkActive="active" class="nav-item"><mat-icon>hub</mat-icon><span>Instagram accounts</span></a>
      <a routerLink="/inbox" routerLinkActive="active" class="nav-item"><mat-icon>inbox</mat-icon><span>Messages inbox</span></a>
-     <a class="nav-item disabled" aria-disabled="true"><mat-icon>perm_media</mat-icon><span>Media library</span><small>SOON</small></a>
+     <a routerLink="/media" routerLinkActive="active" class="nav-item"><mat-icon>perm_media</mat-icon><span>Media library</span></a>
      <a class="nav-item disabled" aria-disabled="true"><mat-icon>list_alt</mat-icon><span>Processing jobs</span><small>SOON</small></a>
     </nav>
     <div class="sidebar-bottom"><div class="workspace-label">PREFERENCES</div><a class="nav-item disabled" aria-disabled="true"><mat-icon>settings</mat-icon><span>Settings</span></a>
