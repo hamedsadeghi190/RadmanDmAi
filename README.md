@@ -27,6 +27,7 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 - Instagram Business Login OAuth initiation and callback, single-use expiring state, long-lived token exchange, AES-256-GCM token encryption, account listing/disconnection, and webhook subscription attempt
 - Meta webhook challenge verification, raw-body HMAC-SHA256 validation, durable idempotent event storage
 - Background normalization of supported incoming message webhook events into tenant-scoped messages and attachment metadata
+- Transactional outbox for media jobs, RabbitMQ publisher confirms, a dedicated worker binary, and a dead-letter queue for malformed messages
 - Instagram post/Reel URL classification; shared post URLs without authorized media bytes are marked for manual review
 - Media worker with HTTPS-only Meta CDN host allowlist, public-IP DNS checks, redirects disabled, file size/signature validation, retry scheduling, and local storage; worker runs as a separate process and consumes durable RabbitMQ messages
 - Expiring tokenized download links with optional maximum download count, link revocation on deletion, and tenant-scoped media management
@@ -45,7 +46,7 @@ Only eligible Professional accounts and permissions approved by Meta are support
 3. Add real-time inbox updates, advanced filtering, and scalable pagination.
 4. Complete audit events, remote permission revocation, and remaining security hardening.
 5. Add integration/E2E tests, verify Meta OAuth/webhooks with approved test accounts, and complete App Review.
-6. Validate Docker builds and CI on the configured Go/Node toolchains; add production Nginx/TLS, backups, metrics, and deployment runbooks.
+6. Validate Docker Compose runtime and service-to-service behavior; add production Nginx/TLS, backups, metrics, and deployment runbooks.
 
 ## Documentation
 

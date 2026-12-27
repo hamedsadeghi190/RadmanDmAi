@@ -35,6 +35,8 @@ jobs:
         run: go vet ./...
       - name: Build API and worker container image
         run: docker build --tag radmandm-backend:ci ./backend
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
 
   frontend:
     name: Angular frontend

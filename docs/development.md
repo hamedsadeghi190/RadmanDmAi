@@ -58,4 +58,4 @@ npm start
 - The worker also polls the database periodically, so a temporary RabbitMQ outage does not make queued media jobs permanently unavailable.
 - Media processing only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
 - The media library, expiring links, one-time limits, and local file serving are implemented. S3-compatible storage and automated retention cleanup remain pending.
-- CI runs Go tests, Go vet, and the Angular production build. Docker image builds and integration tests remain separate verification tasks.
+- CI runs Go tests, Go vet, the Angular production build, and the API/worker Docker image build. Docker Compose runtime integration and service-to-service smoke tests remain pending.
