@@ -35,6 +35,7 @@ func main(){
  instagram.Handler{DB:db,Config:instagram.Config{AppID:cfg.MetaAppID,AppSecret:cfg.MetaAppSecret,RedirectURI:cfg.MetaRedirectURI,GraphVersion:cfg.MetaGraphVersion,FrontendURL:cfg.FrontendURL,EncryptionKey:encryptionKey}}.Register(mux,authHandler.RequireAuth)
  messages.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  dashboard.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
+ media.Handler{DB:db,StorageRoot:cfg.StorageLocalPath,PublicBaseURL:cfg.PublicDownloadBaseURL}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
  workerCtx,stopWorkers:=context.WithCancel(context.Background())
  if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger);go (media.Worker{DB:db,StorageRoot:cfg.StorageLocalPath,MaxBytes:cfg.MaxMediaFileBytes}).Run(workerCtx)}
