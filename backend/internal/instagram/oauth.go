@@ -67,7 +67,7 @@ func (h Handler) exchangeCode(ctx context.Context,code string)(tokenResponse,err
  var out tokenResponse;err=h.doJSON(req,&out);if err==nil&&out.AccessToken==""{err=errors.New("missing access token")};return out,err
 }
 func (h Handler) exchangeLongLived(ctx context.Context,token string)(tokenResponse,error){
- endpoint:="https://graph.instagram.com/"+h.version()+"/access_token";q:=url.Values{"grant_type":{"ig_exchange"},"client_secret":{h.Config.AppSecret},"access_token":{token}}
+ endpoint:="https://graph.instagram.com/access_token";q:=url.Values{"grant_type":{"ig_exchange"},"client_secret":{h.Config.AppSecret},"access_token":{token}}
  req,err:=http.NewRequestWithContext(ctx,http.MethodGet,endpoint+"?"+q.Encode(),nil);if err!=nil{return tokenResponse{},err};var out tokenResponse;err=h.doJSON(req,&out);if err==nil&&out.AccessToken==""{err=errors.New("missing long-lived token")};return out,err
 }
 func (h Handler) fetchProfile(ctx context.Context,token string)(profileResponse,error){
