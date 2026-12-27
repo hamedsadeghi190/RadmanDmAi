@@ -94,3 +94,9 @@ func (h Handler) disconnect(w http.ResponseWriter,r *http.Request){
  userID:=auth.UserIDFromContext(r.Context());id:=r.PathValue("id");ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
  res,err:=h.DB.ExecContext(ctx,`UPDATE instagram_accounts SET status='disconnected',token_ciphertext=NULL,disconnected_at=now(),updated_at=now() WHERE id=$1 AND user_id=$2 AND disconnected_at IS NULL`,id,userID);if err!=nil{http.Error(w,"could not disconnect account",500);return};n,_:=res.RowsAffected();if n==0{http.Error(w,"account not found",404);return};w.WriteHeader(http.StatusNoContent)
 }
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
