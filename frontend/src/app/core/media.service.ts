@@ -11,5 +11,6 @@ export class MediaService {
  generateLink(id:string,expiresInHours=24,maxDownloads?:number):Promise<CreatedDownloadLink>{
   return firstValueFrom(this.http.post<CreatedDownloadLink>(`/api/v1/media/${encodeURIComponent(id)}/generate-link`,{expiresInHours,maxDownloads}));
  }
+ async revokeLink(mediaId:string,linkId:string):Promise<void>{await firstValueFrom(this.http.delete<void>(`/api/v1/media/${encodeURIComponent(mediaId)}/links/${encodeURIComponent(linkId)}`));}
  async delete(id:string):Promise<void>{await firstValueFrom(this.http.delete<void>(`/api/v1/media/${encodeURIComponent(id)}`));}
 }
