@@ -9,6 +9,7 @@ import (
  "net/http"
  "os"
  "os/signal"
+ "strings"
  "syscall"
  "time"
 
@@ -47,4 +48,4 @@ func main(){
  ctx,cancel:=context.WithTimeout(context.Background(),cfg.ShutdownTimeout);defer cancel();if err:=server.Shutdown(ctx);err!=nil{logger.Error("graceful shutdown failed","error",err)}
 }
 func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
-func requestLog(logger *slog.Logger,next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){start:=time.Now();next.ServeHTTP(w,r);logger.Info("http_request","method",r.Method,"path",r.URL.Path,"duration_ms",time.Since(start).Milliseconds())})}
+func requestLog(logger *slog.Logger,next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){start:=time.Now();next.ServeHTTP(w,r);path:=r.URL.Path;if strings.HasPrefix(path,"/downloads/"){path="/downloads/:token"};logger.Info("http_request","method",r.Method,"path",path,"duration_ms",time.Since(start).Milliseconds())})}
