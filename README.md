@@ -16,7 +16,7 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 - Frontend: Angular 22, strict TypeScript, standalone components, Angular Material, Tailwind CSS
 - Data: PostgreSQL, Redis-backed authentication rate limiting, RabbitMQ durable media queue
 - Infrastructure: Redis-backed authentication rate limiting, PostgreSQL transactional outbox, RabbitMQ publisher confirms, dedicated media worker, and dead-letter queue
-- Storage: local filesystem or S3-compatible storage (AWS S3 / MinIO); selectable via STORAGE_DRIVER
+- Storage: local filesystem or S3-compatible storage (AWS S3 / MinIO); selectable via STORAGE_DRIVER. For local MinIO, use the Compose s3 profile.
 - Deployment: Docker Compose, Nginx, Linux
 - API contract: OpenAPI 3.1 in api/openapi.yaml
 

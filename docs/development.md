@@ -15,7 +15,7 @@
 5. Add Meta app credentials and callback configuration when you are ready to test OAuth.
 6. Run docker compose up --build.
 
-The stack starts PostgreSQL, Redis, RabbitMQ, the Go API, a separate media worker, and the Angular frontend. Local filesystem storage is the default. To run MinIO for S3-compatible development, set STORAGE_DRIVER=s3 in .env and run docker compose --profile s3 up --build. The MinIO console is available at http://localhost:9001. The API and worker create the configured bucket if it does not exist. The API owns webhook ingestion and the transactional outbox dispatcher. The worker consumes durable media-processing messages and also polls PostgreSQL as a recovery path if RabbitMQ is temporarily unavailable.
+The stack starts PostgreSQL, Redis, RabbitMQ, the Go API, a separate media worker, and the Angular frontend. Local filesystem storage is the default. To run MinIO for S3-compatible development, set STORAGE_DRIVER=s3 in .env and run docker compose --profile s3 up --build. The MinIO console is available at http://localhost:9001. When running Go binaries directly on the host instead of in Compose, set S3_ENDPOINT=http://localhost:9000. The API and worker create the configured bucket if it does not exist. The API owns webhook ingestion and the transactional outbox dispatcher. The worker consumes durable media-processing messages and also polls PostgreSQL as a recovery path if RabbitMQ is temporarily unavailable.
 
 ## Development endpoints
 

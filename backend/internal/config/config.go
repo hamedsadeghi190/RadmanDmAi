@@ -27,7 +27,7 @@ func Load()(Config,error){
   FrontendURL:get("FRONTEND_URL","http://localhost:8088"),StorageLocalPath:get("STORAGE_LOCAL_PATH","/app/data/media"),PublicDownloadBaseURL:get("PUBLIC_DOWNLOAD_BASE_URL","http://localhost:8080"),
   StorageDriver:get("STORAGE_DRIVER","local"),S3Endpoint:strings.TrimSpace(os.Getenv("S3_ENDPOINT")),S3AccessKey:strings.TrimSpace(os.Getenv("S3_ACCESS_KEY")),S3SecretKey:strings.TrimSpace(os.Getenv("S3_SECRET_KEY")),S3Bucket:get("S3_BUCKET","radmandm-media"),S3Region:get("S3_REGION","us-east-1"),
   JWTSecret:jwtSecret,JWTIssuer:get("JWT_ISSUER","radmandm"),AccessTokenTTL:15*time.Minute,RefreshTokenTTL:30*24*time.Hour,
-  MaxWebhookBodyBytes:1<<20,MaxMediaFileBytes:50<<20,ReadTimeout:10*time.Second,WriteTimeout:15*time.Second,ShutdownTimeout:15*time.Second,
+  MaxWebhookBodyBytes:1<<20,MaxMediaFileBytes:50<<20,ReadTimeout:10*time.Second,WriteTimeout:5*time.Minute,ShutdownTimeout:15*time.Second,
  }
  if raw:=os.Getenv("MAX_WEBHOOK_BODY_BYTES");raw!=""{n,err:=strconv.ParseInt(raw,10,64);if err!=nil||n<1024||n>10<<20{return Config{},fmt.Errorf("MAX_WEBHOOK_BODY_BYTES must be between 1024 and 10485760")};c.MaxWebhookBodyBytes=n}
  if raw:=os.Getenv("MAX_MEDIA_FILE_BYTES");raw!=""{n,err:=strconv.ParseInt(raw,10,64);if err!=nil||n<1<<20||n>500<<20{return Config{},fmt.Errorf("MAX_MEDIA_FILE_BYTES must be between 1 MiB and 500 MiB")};c.MaxMediaFileBytes=n}

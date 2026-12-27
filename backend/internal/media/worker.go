@@ -13,7 +13,6 @@ import (
  "net/http"
  "net/url"
  "os"
- "path/filepath"
 
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
  "strings"
@@ -65,7 +64,7 @@ func (w Worker) process(ctx context.Context,j job)error{
  if resp.Header.Get("Content-Type")!=""&&!compatibleContentType(resp.Header.Get("Content-Type"),detected){return permanentError{fmt.Errorf("media content type does not match file signature")}}
  ext:=extensionFor(detected);if ext==""{return permanentError{fmt.Errorf("unsupported media type %s",detected)}}
  random:=make([]byte,16);if _,err:=rand.Read(random);err!=nil{return err};now:=time.Now().UTC();key:=fmt.Sprintf("%s/%04d/%02d/%02d/%s%s",j.UserID,now.Year(),int(now.Month()),now.Day(),hex.EncodeToString(random),ext)
- store:=w.Storage;if store==nil{store=objectstore.Local{Root:root}};if _,err=tmp.Seek(0,io.SeekStart);err!=nil{return err};if err=store.Put(ctx,key,tmp,n,detected);err!=nil{return err};if err=tmp.Close();err!=nil{_=store.Delete(context.Background(),key);return err}
+ store:=w.Storage;if store==nil{store=objectstore.Local{Root:root}};source,openErr:=os.Open(tmpName);if openErr!=nil{return openErr};putErr:=store.Put(ctx,key,source,n,detected);closeErr:=source.Close();if putErr!=nil{return putErr};if closeErr!=nil{_=store.Delete(context.Background(),key);return closeErr}
  tx,err:=w.DB.BeginTx(ctx,nil);if err!=nil{_=store.Delete(context.Background(),key);return err}
  kind:="image";if strings.HasPrefix(detected,"video/"){kind="video"}
  _,err=tx.ExecContext(ctx,`INSERT INTO media_files(user_id,instagram_account_id,message_id,storage_key,original_url,media_kind,mime_type,file_size_bytes,checksum_sha256) VALUES($1,NULLIF($2,'')::uuid,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9)`,j.UserID,j.AccountID,j.MessageID,key,j.SourceURL,kind,detected,n,hex.EncodeToString(hash.Sum(nil)))
