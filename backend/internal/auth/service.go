@@ -26,7 +26,7 @@ type Service struct { DB *sql.DB; Secret []byte; Issuer string; AccessTTL, Refre
 type claims struct { Issuer string `json:"iss"`; Subject string `json:"sub"`; IssuedAt int64 `json:"iat"`; ExpiresAt int64 `json:"exp"`; TokenID string `json:"jti"` }
 
 func (s Service) Register(ctx context.Context,email,password,displayName string)(TokenPair,error){
- email=strings.ToLower(strings.TrimSpace(email)); if _,err:=mail.ParseAddress(email); err!=nil || len(email)>254 { return TokenPair{},fmt.Errorf("valid email is required") }
+ email=strings.ToLower(strings.TrimSpace(email)); parsed,err:=mail.ParseAddress(email); if err!=nil || parsed.Address!=email || len(email)>254 { return TokenPair{},fmt.Errorf("valid email is required") }
  if len(password)<12 || len(password)>128 { return TokenPair{},fmt.Errorf("password must be between 12 and 128 characters") }
  if len(s.Secret)<32 { return TokenPair{},fmt.Errorf("JWT signing secret must contain at least 32 bytes") }
  hash,err:=hashPassword(password); if err!=nil{return TokenPair{},err}
@@ -40,7 +40,7 @@ func (s Service) Register(ctx context.Context,email,password,displayName string)
 func (s Service) Login(ctx context.Context,email,password string)(TokenPair,error){
  var u User; var encoded string
  err:=s.DB.QueryRowContext(ctx,`SELECT id::text,email,display_name,password_hash FROM users WHERE email=$1 AND deleted_at IS NULL`,strings.ToLower(strings.TrimSpace(email))).Scan(&u.ID,&u.Email,&u.DisplayName,&encoded)
- if err!=nil || !verifyPassword(password,encoded) { return TokenPair{},ErrInvalidCredentials }
+ if err!=nil || len(password)>128 || !verifyPassword(password,encoded) { return TokenPair{},ErrInvalidCredentials }
  tx,err:=s.DB.BeginTx(ctx,nil); if err!=nil{return TokenPair{},err}; defer tx.Rollback()
  pair,err:=s.issue(ctx,tx,u); if err!=nil{return TokenPair{},err}; if err=tx.Commit();err!=nil{return TokenPair{},err}; return pair,nil
 }
@@ -68,6 +68,7 @@ func (s Service) issue(ctx context.Context,tx *sql.Tx,u User)(TokenPair,error){
 }
 func (s Service) VerifyAccess(raw string)(string,error){
  parts:=strings.Split(raw,"."); if len(parts)!=3{return "",ErrInvalidCredentials}
+ header,err:=base64.RawURLEncoding.DecodeString(parts[0]); if err!=nil{return "",ErrInvalidCredentials}; var h struct{Alg string `json:"alg"`; Typ string `json:"typ"`}; if json.Unmarshal(header,&h)!=nil||h.Alg!="HS256"||h.Typ!="JWT"{return "",ErrInvalidCredentials}
  unsigned:=parts[0]+"."+parts[1]; sig,err:=base64.RawURLEncoding.DecodeString(parts[2]); if err!=nil{return "",ErrInvalidCredentials}
  mac:=hmac.New(sha256.New,s.Secret); _,_=mac.Write([]byte(unsigned)); if !hmac.Equal(sig,mac.Sum(nil)){return "",ErrInvalidCredentials}
  payload,err:=base64.RawURLEncoding.DecodeString(parts[1]); if err!=nil{return "",ErrInvalidCredentials}
