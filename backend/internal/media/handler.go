@@ -11,15 +11,17 @@ import (
  "io"
  "mime"
  "net/http"
- "os"
- "path/filepath"
+ 
+ "path"
  "strings"
  "time"
 
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/auth"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
 )
 
-type Handler struct{DB *sql.DB;StorageRoot,PublicBaseURL string}
+type Handler struct{DB *sql.DB;StorageRoot,PublicBaseURL string;Storage objectstore.Store}
+func(h Handler)store()objectstore.Store{if h.Storage!=nil{return h.Storage};return objectstore.Local{Root:h.StorageRoot}}
 type createLinkRequest struct{ExpiresInHours int `json:"expiresInHours"`;MaxDownloads *int `json:"maxDownloads"`}
 func(h Handler)Register(mux *http.ServeMux,requireAuth func(http.Handler)http.Handler){
  mux.Handle("GET /api/v1/media",requireAuth(http.HandlerFunc(h.list)))
@@ -73,7 +75,9 @@ func(h Handler)delete(w http.ResponseWriter,r *http.Request){
  if _,err=tx.ExecContext(ctx,`UPDATE media_files SET deleted_at=now() WHERE id=$1 AND user_id=$2`,r.PathValue("id"),userID);err==nil{_,err=tx.ExecContext(ctx,`UPDATE download_links SET revoked_at=now() WHERE media_file_id=$1 AND user_id=$2 AND revoked_at IS NULL`,r.PathValue("id"),userID)}
  if err==nil{_,err=tx.ExecContext(ctx,`UPDATE storage_usage SET bytes_used=GREATEST(0,bytes_used-$2),updated_at=now() WHERE user_id=$1`,userID,size)}
  if err!=nil{writeError(w,500,"media_delete_failed");return};if err=tx.Commit();err!=nil{writeError(w,500,"media_delete_failed");return}
- if path,e:=h.storagePath(key);e==nil{_=os.Remove(path)};w.WriteHeader(http.StatusNoContent)
+ // The database tombstone and revoked links are authoritative; physical cleanup is best-effort.
+ _=h.store().Delete(context.Background(),key)
+ w.WriteHeader(http.StatusNoContent)
 }
 func(h Handler)revokeLink(w http.ResponseWriter,r *http.Request){
  userID:=auth.UserIDFromContext(r.Context());ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
@@ -82,21 +86,16 @@ func(h Handler)revokeLink(w http.ResponseWriter,r *http.Request){
 }
 func(h Handler)download(w http.ResponseWriter,r *http.Request){
  if h.DB==nil{http.Error(w,"download service unavailable",http.StatusServiceUnavailable);return}
- token:=r.PathValue("token");if token==""{http.NotFound(w,r);return};hash:=sha256.Sum256([]byte(token));ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
+ token:=r.PathValue("token");if token==""{http.NotFound(w,r);return};hash:=sha256.Sum256([]byte(token));ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
  tx,err:=h.DB.BeginTx(ctx,nil);if err!=nil{http.Error(w,"download unavailable",503);return};defer tx.Rollback()
  var key,contentType string;var size int64
  err=tx.QueryRowContext(ctx,`SELECT f.storage_key,f.mime_type,f.file_size_bytes FROM download_links l JOIN media_files f ON f.id=l.media_file_id WHERE l.token_hash=$1 AND l.expires_at>now() AND l.revoked_at IS NULL AND f.deleted_at IS NULL AND (l.max_downloads IS NULL OR l.download_count<l.max_downloads) FOR UPDATE OF l`,hash[:]).Scan(&key,&contentType,&size)
  if err!=nil{http.NotFound(w,r);return}
+ object,err:=h.store().Open(ctx,key);if err!=nil{http.Error(w,"download object unavailable",503);return};defer object.Close()
  if _,err=tx.ExecContext(ctx,`UPDATE download_links SET download_count=download_count+1,last_accessed_at=now() WHERE token_hash=$1`,hash[:]);err!=nil{http.Error(w,"download unavailable",503);return}
  if err=tx.Commit();err!=nil{http.Error(w,"download unavailable",503);return}
- path,err:=h.storagePath(key);if err!=nil{http.NotFound(w,r);return};file,err:=os.Open(path);if err!=nil{http.NotFound(w,r);return};defer file.Close()
- info,err:=file.Stat();if err!=nil{http.NotFound(w,r);return}
- name:=filepath.Base(key);w.Header().Set("Content-Type",contentType);w.Header().Set("Content-Length",fmt.Sprintf("%d",size));w.Header().Set("Content-Disposition",mime.FormatMediaType("attachment",map[string]string{"filename":name}));w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Cache-Control","private, no-store")
- http.ServeContent(w,r,name,info.ModTime(),file)
-}
-func(h Handler)storagePath(key string)(string,error){
- clean:=filepath.Clean(filepath.FromSlash(key));if clean=="."||filepath.IsAbs(clean)||clean==".."||strings.HasPrefix(clean,".."+string(os.PathSeparator)){return "",fmt.Errorf("invalid storage key")}
- root:=h.StorageRoot;if root==""{root="/app/data/media"};rootAbs,err:=filepath.Abs(root);if err!=nil{return "",err};path:=filepath.Join(rootAbs,clean);rel,err:=filepath.Rel(rootAbs,path);if err!=nil||rel==".."||strings.HasPrefix(rel,".."+string(os.PathSeparator)){return "",fmt.Errorf("storage path escaped root")};return path,nil
+ w.Header().Set("Content-Type",contentType);w.Header().Set("Content-Length",fmt.Sprintf("%d",size));w.Header().Set("Content-Disposition",mime.FormatMediaType("attachment",map[string]string{"filename":path.Base(key)}));w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Cache-Control","private, no-store")
+ if _,err=io.Copy(w,object);err!=nil{return}
 }
 func writeError(w http.ResponseWriter,status int,code string){writeJSON(w,status,map[string]string{"error":code})}
 func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}

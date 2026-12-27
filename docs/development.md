@@ -15,7 +15,7 @@
 5. Add Meta app credentials and callback configuration when you are ready to test OAuth.
 6. Run docker compose up --build.
 
-The stack starts PostgreSQL, Redis, RabbitMQ, the Go API, a separate media worker, and the Angular frontend. The API owns webhook ingestion and the transactional outbox dispatcher. The worker consumes durable media-processing messages and also polls PostgreSQL as a recovery path if RabbitMQ is temporarily unavailable.
+The stack starts PostgreSQL, Redis, RabbitMQ, the Go API, a separate media worker, and the Angular frontend. Local filesystem storage is the default. To run MinIO for S3-compatible development, set STORAGE_DRIVER=s3 in .env and run docker compose --profile s3 up --build. The MinIO console is available at http://localhost:9001. The API and worker create the configured bucket if it does not exist. The API owns webhook ingestion and the transactional outbox dispatcher. The worker consumes durable media-processing messages and also polls PostgreSQL as a recovery path if RabbitMQ is temporarily unavailable.
 
 ## Development endpoints
 
@@ -57,5 +57,5 @@ npm start
 - Media jobs are inserted with outbox events in the same PostgreSQL transaction. The dispatcher publishes persistent RabbitMQ messages with publisher confirms. The dedicated worker acknowledges successfully handled jobs, retries transient failures through the database schedule, and routes malformed queue messages to a dead-letter queue.
 - The worker also polls the database periodically, so a temporary RabbitMQ outage does not make queued media jobs permanently unavailable.
 - Media processing only accepts HTTPS URLs on allowlisted Meta CDN hostnames and validates public DNS destinations and file signatures. Arbitrary Instagram post/Reel page URLs are not fetched.
-- The media library, expiring links, one-time limits, and local file serving are implemented. S3-compatible storage and automated retention cleanup remain pending.
+- Media persistence is behind an object-store interface. STORAGE_DRIVER=local uses the shared Docker media volume; STORAGE_DRIVER=s3 uses AWS S3 or MinIO with path-style-compatible endpoint support and a bucket created at startup. Keep the bucket private; downloads are streamed through the authenticated application endpoint. Automated retention cleanup and bucket lifecycle policy remain pending.
 - CI runs Go tests, Go vet, the Angular production build, and the API/worker Docker image build. Docker Compose runtime integration and service-to-service smoke tests remain pending.

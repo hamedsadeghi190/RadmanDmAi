@@ -16,7 +16,7 @@ It is **not production-ready**. No live Meta App Review, business verification, 
 - Frontend: Angular 22, strict TypeScript, standalone components, Angular Material, Tailwind CSS
 - Data: PostgreSQL, Redis-backed authentication rate limiting, RabbitMQ durable media queue
 - Infrastructure: Redis-backed authentication rate limiting, PostgreSQL transactional outbox, RabbitMQ publisher confirms, dedicated media worker, and dead-letter queue
-- Storage: local filesystem worker; S3-compatible adapter is pending
+- Storage: local filesystem or S3-compatible storage (AWS S3 / MinIO); selectable via STORAGE_DRIVER
 - Deployment: Docker Compose, Nginx, Linux
 - API contract: OpenAPI 3.1 in api/openapi.yaml
 
@@ -42,7 +42,7 @@ Only eligible Professional accounts and permissions approved by Meta are support
 ## Next engineering milestones
 
 1. Add queue metrics, alerting, and integration tests for outbox publishing, redelivery, and dead-letter handling.
-2. Finish media retention, S3-compatible storage, signed-link audit, and cleanup scheduling.
+2. Finish media retention, signed-link audit, and scheduled cleanup of soft-deleted objects.
 3. Add real-time inbox updates, advanced filtering, and scalable pagination.
 4. Complete audit events, remote permission revocation, and remaining security hardening.
 5. Add integration/E2E tests, verify Meta OAuth/webhooks with approved test accounts, and complete App Review.

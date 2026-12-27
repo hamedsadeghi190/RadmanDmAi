@@ -24,6 +24,7 @@ import (
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/ratelimit"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/secure"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/webhook"
  "github.com/redis/go-redis/v9"
 )
@@ -33,6 +34,8 @@ func main(){
  if cfg.DatabaseURL!=""{ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);db,err=platform.OpenDatabase(ctx,cfg.DatabaseURL);if err==nil{err=platform.Migrate(ctx,db)};cancel();if err!=nil{logger.Error("database initialization failed","error",err);os.Exit(1)};defer db.Close()}else{logger.Warn("DATABASE_URL is empty; persistence and authenticated endpoints are unavailable")}
  var redisClient *redis.Client
  if cfg.RedisURL!=""{options,parseErr:=redis.ParseURL(cfg.RedisURL);if parseErr!=nil{logger.Error("invalid REDIS_URL","error",parseErr);os.Exit(1)};redisClient=redis.NewClient(options);ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);err=redisClient.Ping(ctx).Err();cancel();if err!=nil{logger.Error("Redis initialization failed","error",err);os.Exit(1)};defer redisClient.Close()}
+ var objectStorage objectstore.Store
+ if cfg.StorageDriver=="s3"{ctx,cancel:=context.WithTimeout(context.Background(),20*time.Second);s3,storageErr:=objectstore.NewS3(ctx,cfg.S3Endpoint,cfg.S3AccessKey,cfg.S3SecretKey,cfg.S3Bucket,cfg.S3Region);cancel();if storageErr!=nil{logger.Error("S3 storage initialization failed","error",storageErr);os.Exit(1)};objectStorage=s3}else{objectStorage=objectstore.Local{Root:cfg.StorageLocalPath}}
  mux:=http.NewServeMux()
  mux.HandleFunc("GET /health/live",func(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"status":"ok","service":"radmandm-api","time":time.Now().UTC()})})
  mux.HandleFunc("GET /health/ready",func(w http.ResponseWriter,r *http.Request){if db==nil{writeJSON(w,503,map[string]string{"status":"not_ready","reason":"database_not_configured"});return};ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.PingContext(ctx);err!=nil{writeJSON(w,503,map[string]string{"status":"not_ready"});return};if redisClient!=nil{if err:=redisClient.Ping(ctx).Err();err!=nil{writeJSON(w,503,map[string]string{"status":"not_ready","reason":"redis_unavailable"});return}};writeJSON(w,200,map[string]string{"status":"ready"})})
@@ -44,7 +47,7 @@ func main(){
  messages.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  jobs.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  dashboard.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
- media.Handler{DB:db,StorageRoot:cfg.StorageLocalPath,PublicBaseURL:cfg.PublicDownloadBaseURL}.Register(mux,authHandler.RequireAuth)
+ media.Handler{DB:db,StorageRoot:cfg.StorageLocalPath,PublicBaseURL:cfg.PublicDownloadBaseURL,Storage:objectStorage}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
  workerCtx,stopWorkers:=context.WithCancel(context.Background());if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger);go instagram.RunTokenRefresher(workerCtx,db,encryptionKey,cfg.MetaGraphVersion,logger);if cfg.RabbitMQURL!=""{go (outbox.Dispatcher{DB:db,URL:cfg.RabbitMQURL,Logger:logger}).Run(workerCtx)}}
  server:=&http.Server{Addr:cfg.HTTPAddr,Handler:requestLog(logger,mux),ReadHeaderTimeout:cfg.ReadTimeout,ReadTimeout:cfg.ReadTimeout,WriteTimeout:cfg.WriteTimeout,IdleTimeout:60*time.Second}

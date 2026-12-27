@@ -11,6 +11,7 @@ import (
 	"github.com/hamedsadeghi190/RadmanDmAi/backend/internal/config"
 	"github.com/hamedsadeghi190/RadmanDmAi/backend/internal/media"
 	"github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
 )
 
 func main() {
@@ -25,7 +26,9 @@ func main() {
 	defer db.Close()
 	workerCtx,stop:=signal.NotifyContext(context.Background(),syscall.SIGINT,syscall.SIGTERM)
 	defer stop()
-	logger.Info("media worker started")
-	(media.Worker{DB:db,StorageRoot:cfg.StorageLocalPath,MaxBytes:cfg.MaxMediaFileBytes}).RunWithRabbitMQ(workerCtx,cfg.RabbitMQURL,logger)
+	var objectStorage objectstore.Store
+	if cfg.StorageDriver=="s3" { initCtx,initCancel:=context.WithTimeout(context.Background(),20*time.Second); s3,storageErr:=objectstore.NewS3(initCtx,cfg.S3Endpoint,cfg.S3AccessKey,cfg.S3SecretKey,cfg.S3Bucket,cfg.S3Region); initCancel(); if storageErr!=nil { logger.Error("worker S3 storage initialization failed","error",storageErr); os.Exit(1) }; objectStorage=s3 } else { objectStorage=objectstore.Local{Root:cfg.StorageLocalPath} }
+	logger.Info("media worker started","storage_driver",cfg.StorageDriver)
+	(media.Worker{DB:db,StorageRoot:cfg.StorageLocalPath,MaxBytes:cfg.MaxMediaFileBytes,Storage:objectStorage}).RunWithRabbitMQ(workerCtx,cfg.RabbitMQURL,logger)
 	logger.Info("media worker stopped")
 }

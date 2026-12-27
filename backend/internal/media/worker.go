@@ -14,11 +14,13 @@ import (
  "net/url"
  "os"
  "path/filepath"
+
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
  "strings"
  "time"
 )
 
-type Worker struct { DB *sql.DB; StorageRoot string; MaxBytes int64; Concurrency int }
+type Worker struct { DB *sql.DB; StorageRoot string; MaxBytes int64; Concurrency int; Storage objectstore.Store }
 type job struct { ID,UserID,AccountID,MessageID,SourceURL string; Attempts,MaxAttempts int }
 type safeDialer struct { dialer net.Dialer }
 
@@ -63,14 +65,14 @@ func (w Worker) process(ctx context.Context,j job)error{
  if resp.Header.Get("Content-Type")!=""&&!compatibleContentType(resp.Header.Get("Content-Type"),detected){return permanentError{fmt.Errorf("media content type does not match file signature")}}
  ext:=extensionFor(detected);if ext==""{return permanentError{fmt.Errorf("unsupported media type %s",detected)}}
  random:=make([]byte,16);if _,err:=rand.Read(random);err!=nil{return err};now:=time.Now().UTC();key:=fmt.Sprintf("%s/%04d/%02d/%02d/%s%s",j.UserID,now.Year(),int(now.Month()),now.Day(),hex.EncodeToString(random),ext)
- finalPath:=filepath.Join(root,filepath.FromSlash(key));if err:=os.MkdirAll(filepath.Dir(finalPath),0700);err!=nil{return err};if err:=os.Rename(tmpName,finalPath);err!=nil{return err}
- tx,err:=w.DB.BeginTx(ctx,nil);if err!=nil{_=os.Remove(finalPath);return err}
+ store:=w.Storage;if store==nil{store=objectstore.Local{Root:root}};if _,err=tmp.Seek(0,io.SeekStart);err!=nil{return err};if err=store.Put(ctx,key,tmp,n,detected);err!=nil{return err};if err=tmp.Close();err!=nil{_=store.Delete(context.Background(),key);return err}
+ tx,err:=w.DB.BeginTx(ctx,nil);if err!=nil{_=store.Delete(context.Background(),key);return err}
  kind:="image";if strings.HasPrefix(detected,"video/"){kind="video"}
  _,err=tx.ExecContext(ctx,`INSERT INTO media_files(user_id,instagram_account_id,message_id,storage_key,original_url,media_kind,mime_type,file_size_bytes,checksum_sha256) VALUES($1,NULLIF($2,'')::uuid,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9)`,j.UserID,j.AccountID,j.MessageID,key,j.SourceURL,kind,detected,n,hex.EncodeToString(hash.Sum(nil)))
  if err==nil{_,err=tx.ExecContext(ctx,`UPDATE media_processing_jobs SET status='completed',finished_at=now(),updated_at=now(),last_error=NULL WHERE id=$1`,j.ID)}
  if err==nil&&j.MessageID!=""{_,err=tx.ExecContext(ctx,`UPDATE instagram_message_attachments SET retrieval_status='downloaded' WHERE message_id=$1 AND source_url=$2`,j.MessageID,j.SourceURL)}
  if err==nil{_,err=tx.ExecContext(ctx,`INSERT INTO storage_usage(user_id,bytes_used,updated_at) VALUES($1,$2,now()) ON CONFLICT(user_id) DO UPDATE SET bytes_used=storage_usage.bytes_used+EXCLUDED.bytes_used,updated_at=now()`,j.UserID,n)}
- if err!=nil{_=tx.Rollback();_=os.Remove(finalPath);return err};if err=tx.Commit();err!=nil{_=os.Remove(finalPath);return err};return nil
+ if err!=nil{_=tx.Rollback();_=store.Delete(context.Background(),key);return err};if err=tx.Commit();err!=nil{_=store.Delete(context.Background(),key);return err};return nil
 }
 type permanentError struct{err error}
 func(e permanentError)Error()string{return e.err.Error()}
