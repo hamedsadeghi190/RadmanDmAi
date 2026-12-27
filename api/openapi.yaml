@@ -311,6 +311,21 @@ paths:
       responses:
         "204": { description: Job cancelled }
         "409": { description: Job is not cancellable }
+  /api/v1/media/{id}/links/{linkId}:
+    delete:
+      summary: Revoke a single download link
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: linkId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Link revoked }
+        "404": { description: Link not found }
   /downloads/{token}:
     get:
       security: []
