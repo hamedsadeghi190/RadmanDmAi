@@ -76,6 +76,28 @@ paths:
       responses:
         "200": { description: Authenticated user }
         "401": { description: Authentication required }
+  /api/v1/settings:
+    get:
+      summary: Get current tenant preferences
+      responses:
+        "200": { description: Language, theme and media retention settings }
+    put:
+      summary: Update current tenant preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [locale, theme, mediaRetentionDays]
+              properties:
+                locale: { type: string, enum: [en, fa] }
+                theme: { type: string, enum: [light, dark, system] }
+                mediaRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        "200": { description: Updated preferences }
+        "400": { description: Invalid settings }
   /api/v1/instagram/connect:
     get:
       summary: Start Instagram Business Login

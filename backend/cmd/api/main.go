@@ -24,6 +24,7 @@ import (
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/ratelimit"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/secure"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/settings"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/objectstore"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/webhook"
  "github.com/redis/go-redis/v9"
@@ -47,6 +48,7 @@ func main(){
  messages.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  jobs.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  dashboard.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
+ settings.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  media.Handler{DB:db,StorageRoot:cfg.StorageLocalPath,PublicBaseURL:cfg.PublicDownloadBaseURL,Storage:objectStorage}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
  workerCtx,stopWorkers:=context.WithCancel(context.Background());if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger);go instagram.RunTokenRefresher(workerCtx,db,encryptionKey,cfg.MetaGraphVersion,logger);if cfg.RabbitMQURL!=""{go (outbox.Dispatcher{DB:db,URL:cfg.RabbitMQURL,Logger:logger}).Run(workerCtx)}}

@@ -9,5 +9,6 @@ export const routes: Routes = [
  { path:'inbox',canActivate:[authGuard],loadComponent:()=>import('./pages/inbox/inbox.component').then(m=>m.InboxComponent) },
  { path:'media',canActivate:[authGuard],loadComponent:()=>import('./pages/media-library/media-library.component').then(m=>m.MediaLibraryComponent) },
  { path:'jobs',canActivate:[authGuard],loadComponent:()=>import('./pages/jobs/jobs.component').then(m=>m.JobsComponent) },
+ { path:'settings',canActivate:[authGuard],loadComponent:()=>import('./pages/settings/settings.component').then(m=>m.SettingsComponent) },
  { path:'**',redirectTo:'dashboard' }
 ];

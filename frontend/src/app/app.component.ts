@@ -17,7 +17,7 @@ import { AuthService } from './core/auth.service';
      <a routerLink="/media" routerLinkActive="active" class="nav-item"><mat-icon>perm_media</mat-icon><span>Media library</span></a>
      <a routerLink="/jobs" routerLinkActive="active" class="nav-item"><mat-icon>list_alt</mat-icon><span>Processing jobs</span></a>
     </nav>
-    <div class="sidebar-bottom"><div class="workspace-label">PREFERENCES</div><a class="nav-item disabled" aria-disabled="true"><mat-icon>settings</mat-icon><span>Settings</span></a>
+    <div class="sidebar-bottom"><div class="workspace-label">PREFERENCES</div><a routerLink="/settings" routerLinkActive="active" class="nav-item"><mat-icon>settings</mat-icon><span>Settings</span></a>
      <div class="profile-card"><div class="avatar">RD</div><div><strong>{{auth.user()?.displayName||'Radman Workspace'}}</strong><small>{{auth.user()?.email||'Development environment'}}</small></div><button class="signout-button" type="button" (click)="signOut()" aria-label="Sign out"><mat-icon>logout</mat-icon></button></div>
     </div>
    </aside>
