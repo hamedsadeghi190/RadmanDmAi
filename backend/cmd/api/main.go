@@ -1,34 +1,39 @@
 package main
 
 import (
-	"encoding/json"
-	"log"
-	"net/http"
-	"os"
-	"time"
+ "context"
+ "database/sql"
+ "encoding/json"
+ "errors"
+ "log/slog"
+ "net/http"
+ "os"
+ "os/signal"
+ "syscall"
+ "time"
+
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/config"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/webhook"
 )
 
-type healthResponse struct {
-	Status    string    `json:"status"`
-	Service   string    `json:"service"`
-	Timestamp time.Time `json:"timestamp"`
-}
-
 func main() {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(healthResponse{Status: "ok", Service: "radmandm-api", Timestamp: time.Now().UTC()})
-	})
-
-	port := os.Getenv("API_PORT")
-	if port == "" {
-		port = "8080"
-	}
-
-	server := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	log.Printf("RadmanDmAi API listening on %s", server.Addr)
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
-	}
+ logger:=slog.New(slog.NewJSONHandler(os.Stdout,nil))
+ cfg,err:=config.Load(); if err!=nil { logger.Error("configuration failed","error",err); os.Exit(1) }
+ var db *sql.DB
+ if cfg.DatabaseURL!="" {
+  ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
+  db,err=platform.OpenDatabase(ctx,cfg.DatabaseURL); if err==nil { err=platform.Migrate(ctx,db) }; cancel()
+  if err!=nil { logger.Error("database initialization failed","error",err); os.Exit(1) }; defer db.Close()
+ } else { logger.Warn("DATABASE_URL is empty; persistence and webhook ingestion are unavailable") }
+ mux:=http.NewServeMux()
+ mux.HandleFunc("GET /health/live",func(w http.ResponseWriter,_ *http.Request){ writeJSON(w,http.StatusOK,map[string]any{"status":"ok","service":"radmandm-api","time":time.Now().UTC()}) })
+ mux.HandleFunc("GET /health/ready",func(w http.ResponseWriter,r *http.Request){ if db==nil { writeJSON(w,http.StatusServiceUnavailable,map[string]string{"status":"not_ready","reason":"database_not_configured"}); return }; ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second); defer cancel(); if err:=db.PingContext(ctx); err!=nil { writeJSON(w,http.StatusServiceUnavailable,map[string]string{"status":"not_ready"}); return }; writeJSON(w,http.StatusOK,map[string]string{"status":"ready"}) })
+ mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
+ server:=&http.Server{Addr:cfg.HTTPAddr,Handler:requestLog(logger,mux),ReadHeaderTimeout:cfg.ReadTimeout,ReadTimeout:cfg.ReadTimeout,WriteTimeout:cfg.WriteTimeout,IdleTimeout:60*time.Second}
+ go func(){ logger.Info("API listening","address",cfg.HTTPAddr,"environment",cfg.Environment); if err:=server.ListenAndServe(); err!=nil && !errors.Is(err,http.ErrServerClosed) { logger.Error("HTTP server failed","error",err); os.Exit(1) } }()
+ stop:=make(chan os.Signal,1); signal.Notify(stop,syscall.SIGINT,syscall.SIGTERM); <-stop
+ ctx,cancel:=context.WithTimeout(context.Background(),cfg.ShutdownTimeout); defer cancel(); if err:=server.Shutdown(ctx); err!=nil { logger.Error("graceful shutdown failed","error",err) }
 }
+func writeJSON(w http.ResponseWriter,status int,v any){ w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
+func requestLog(logger *slog.Logger,next http.Handler) http.Handler { return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ start:=time.Now(); next.ServeHTTP(w,r); logger.Info("http_request","method",r.Method,"path",r.URL.Path,"duration_ms",time.Since(start).Milliseconds()) }) }
