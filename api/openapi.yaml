@@ -1,37 +1,128 @@
 openapi: 3.1.0
 info:
   title: RadmanDmAi API
-  version: 0.1.0
-  description: Initial API contract. Only endpoints implemented in this release are listed.
+  version: 0.2.0
+  description: Initial implemented API contract. Meta access and media retrieval depend on permissions and account eligibility.
 servers:
   - url: http://localhost:8080
+security:
+  - bearerAuth: []
 paths:
   /health/live:
     get:
-      operationId: getLiveness
+      security: []
       summary: Liveness probe
       responses:
-        "200":
-          description: Process is running
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [status, service, time]
-                properties:
-                  status: { type: string, const: ok }
-                  service: { type: string }
-                  time: { type: string, format: date-time }
+        "200": { description: Process is running }
   /health/ready:
     get:
-      operationId: getReadiness
+      security: []
       summary: Readiness probe
       responses:
         "200": { description: Database is ready }
         "503": { description: Required dependency is unavailable }
+  /api/v1/auth/register:
+    post:
+      security: []
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 128 }
+                displayName: { type: string, maxLength: 120 }
+      responses:
+        "201": { description: Account created; refresh token is set in an HttpOnly cookie }
+        "409": { description: Email already registered }
+  /api/v1/auth/login:
+    post:
+      security: []
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Access token returned; refresh token is set in an HttpOnly cookie }
+        "401": { description: Invalid credentials }
+  /api/v1/auth/refresh:
+    post:
+      security: []
+      summary: Rotate refresh token
+      description: Reads and rotates the HttpOnly SameSite refresh cookie.
+      responses:
+        "200": { description: New access token and rotated refresh cookie }
+        "401": { description: Refresh session is invalid or expired }
+  /api/v1/auth/logout:
+    post:
+      security: []
+      summary: Revoke refresh session
+      responses:
+        "204": { description: Session revoked and cookie cleared }
+  /api/v1/auth/me:
+    get:
+      summary: Get current user profile
+      responses:
+        "200": { description: Authenticated user }
+        "401": { description: Authentication required }
+  /api/v1/instagram/connect:
+    get:
+      summary: Start Instagram Business Login
+      responses:
+        "200":
+          description: Authorization URL for browser navigation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorizationUrl: { type: string, format: uri }
+        "503": { description: Meta integration is not configured }
+  /api/v1/instagram/callback:
+    get:
+      security: []
+      summary: Complete Meta OAuth callback
+      parameters:
+        - in: query
+          name: code
+          schema: { type: string }
+        - in: query
+          name: state
+          schema: { type: string }
+      responses:
+        "303": { description: Redirect to frontend after connection }
+        "400": { description: Invalid or expired OAuth state }
+        "502": { description: Meta token/profile exchange failed }
+  /api/v1/instagram/accounts:
+    get:
+      summary: List connected Instagram accounts for current tenant
+      responses:
+        "200": { description: Connected account list }
+  /api/v1/instagram/accounts/{id}:
+    delete:
+      summary: Disconnect an Instagram account
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Account disconnected and local token removed }
+        "404": { description: Account not found }
   /api/v1/webhooks/instagram:
     get:
-      operationId: verifyInstagramWebhook
+      security: []
       summary: Verify Meta webhook callback
       parameters:
         - in: query
@@ -54,8 +145,8 @@ paths:
               schema: { type: string }
         "403": { description: Verification rejected }
     post:
-      operationId: receiveInstagramWebhook
-      summary: Receive and durably persist a signed Instagram webhook
+      security: []
+      summary: Receive and durably persist signed Instagram webhook
       parameters:
         - in: header
           name: X-Hub-Signature-256
@@ -72,16 +163,124 @@ paths:
                 object: { type: string, const: instagram }
                 entry: { type: array, items: { type: object, additionalProperties: true } }
       responses:
-        "200":
-          description: Event persisted or already received
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [received]
-                properties:
-                  received: { type: boolean, const: true }
+        "200": { description: Event persisted or already received }
         "400": { description: Invalid or unsupported payload }
         "401": { description: Signature validation failed }
         "413": { description: Payload exceeds configured limit }
         "503": { description: Event persistence unavailable }
+  /api/v1/messages:
+    get:
+      summary: List tenant-scoped incoming messages
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200": { description: Paginated inbox messages }
+  /api/v1/messages/stats:
+    get:
+      summary: Get tenant-scoped message statistics
+      responses:
+        "200": { description: Message and attachment counts }
+  /api/v1/messages/{id}:
+    get:
+      summary: Get a message
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Message detail }
+        "404": { description: Message not found }
+  /api/v1/messages/{id}/media:
+    get:
+      summary: List attachments associated with a message
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Attachment metadata }
+  /api/v1/dashboard/overview:
+    get:
+      summary: Get live dashboard metrics for current tenant
+      responses:
+        "200": { description: Account, message, media, job and storage counts }
+  /api/v1/media:
+    get:
+      summary: List stored media files for current tenant
+      responses:
+        "200": { description: Media file list }
+  /api/v1/media/{id}:
+    get:
+      summary: Get stored media metadata
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Media metadata }
+        "404": { description: Media not found }
+    delete:
+      summary: Delete stored media and revoke its links
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Media deleted }
+        "404": { description: Media not found }
+  /api/v1/media/{id}/generate-link:
+    post:
+      summary: Generate a secure expiring download link
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiresInHours: { type: integer, minimum: 1, maximum: 168, default: 24 }
+                maxDownloads: { type: integer, minimum: 1, maximum: 1000, nullable: true }
+      responses:
+        "201": { description: Plaintext link returned once; only token hash is stored }
+        "404": { description: Media not found }
+  /api/v1/media/{id}/links:
+    get:
+      summary: List link metadata for a media file
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Download link metadata without bearer tokens }
+  /downloads/{token}:
+    get:
+      security: []
+      summary: Download media using an expiring token
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Media file stream }
+        "404": { description: Link invalid, expired, revoked, exhausted, or file unavailable }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
