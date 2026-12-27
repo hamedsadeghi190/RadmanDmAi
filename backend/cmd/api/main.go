@@ -15,6 +15,7 @@ import (
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/auth"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/config"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/instagram"
+ "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/messages"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/platform"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/secure"
  "github.com/hamedsadeghi190/RadmanDmAi/backend/internal/webhook"
@@ -30,10 +31,14 @@ func main(){
  authHandler:=auth.Handler{Service:authService,SecureCookies:cfg.Environment=="production"};authHandler.Register(mux)
  encryptionKey,keyErr:=secure.DecodeAESKey(cfg.MetaTokenEncryptionKey);if keyErr!=nil&&cfg.MetaTokenEncryptionKey!=""{logger.Error("invalid META_TOKEN_ENCRYPTION_KEY","error",keyErr);os.Exit(1)}
  instagram.Handler{DB:db,Config:instagram.Config{AppID:cfg.MetaAppID,AppSecret:cfg.MetaAppSecret,RedirectURI:cfg.MetaRedirectURI,GraphVersion:cfg.MetaGraphVersion,FrontendURL:cfg.FrontendURL,EncryptionKey:encryptionKey}}.Register(mux,authHandler.RequireAuth)
+ messages.Handler{DB:db}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
+ workerCtx,stopWorkers:=context.WithCancel(context.Background())
+ if db!=nil{go instagram.RunWebhookProcessor(workerCtx,db,logger)}
  server:=&http.Server{Addr:cfg.HTTPAddr,Handler:requestLog(logger,mux),ReadHeaderTimeout:cfg.ReadTimeout,ReadTimeout:cfg.ReadTimeout,WriteTimeout:cfg.WriteTimeout,IdleTimeout:60*time.Second}
  go func(){logger.Info("API listening","address",cfg.HTTPAddr,"environment",cfg.Environment);if err:=server.ListenAndServe();err!=nil&&!errors.Is(err,http.ErrServerClosed){logger.Error("HTTP server failed","error",err);os.Exit(1)}}()
  stop:=make(chan os.Signal,1);signal.Notify(stop,syscall.SIGINT,syscall.SIGTERM);<-stop
+ stopWorkers()
  ctx,cancel:=context.WithTimeout(context.Background(),cfg.ShutdownTimeout);defer cancel();if err:=server.Shutdown(ctx);err!=nil{logger.Error("graceful shutdown failed","error",err)}
 }
 func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
