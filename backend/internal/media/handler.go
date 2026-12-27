@@ -86,7 +86,7 @@ func(h Handler)revokeLink(w http.ResponseWriter,r *http.Request){
 }
 func(h Handler)download(w http.ResponseWriter,r *http.Request){
  if h.DB==nil{http.Error(w,"download service unavailable",http.StatusServiceUnavailable);return}
- token:=r.PathValue("token");if token==""{http.NotFound(w,r);return};hash:=sha256.Sum256([]byte(token));ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second);defer cancel()
+ token:=r.PathValue("token");if token==""{http.NotFound(w,r);return};hash:=sha256.Sum256([]byte(token));ctx,cancel:=context.WithTimeout(r.Context(),5*time.Minute);defer cancel()
  tx,err:=h.DB.BeginTx(ctx,nil);if err!=nil{http.Error(w,"download unavailable",503);return};defer tx.Rollback()
  var key,contentType string;var size int64
  err=tx.QueryRowContext(ctx,`SELECT f.storage_key,f.mime_type,f.file_size_bytes FROM download_links l JOIN media_files f ON f.id=l.media_file_id WHERE l.token_hash=$1 AND l.expires_at>now() AND l.revoked_at IS NULL AND f.deleted_at IS NULL AND (l.max_downloads IS NULL OR l.download_count<l.max_downloads) FOR UPDATE OF l`,hash[:]).Scan(&key,&contentType,&size)
