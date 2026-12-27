@@ -9,6 +9,7 @@ interface TokenResponse { accessToken: string; tokenType: string; expiresIn: num
 export class AuthService {
   private readonly tokenState = signal<string | null>(null);
   private readonly userState = signal<AuthUser | null>(null);
+  private refreshPromise: Promise<boolean> | null = null;
   readonly accessToken = this.tokenState.asReadonly();
   readonly user = this.userState.asReadonly();
 
@@ -16,14 +17,16 @@ export class AuthService {
 
   async restoreSession(): Promise<boolean> {
     if (this.tokenState()) return true;
-    try {
-      const response = await firstValueFrom(this.http.post<TokenResponse>('/api/v1/auth/refresh', {}, { withCredentials: true }));
-      this.apply(response);
-      return true;
-    } catch {
-      this.clear();
-      return false;
-    }
+    return this.refreshAccessToken();
+  }
+
+  refreshAccessToken(): Promise<boolean> {
+    if (this.refreshPromise) return this.refreshPromise;
+    this.refreshPromise = firstValueFrom(this.http.post<TokenResponse>('/api/v1/auth/refresh', {}, { withCredentials: true }))
+      .then(response => { this.apply(response); return true; })
+      .catch(() => { this.clear(); return false; })
+      .finally(() => { this.refreshPromise = null; });
+    return this.refreshPromise;
   }
 
   async login(email: string, password: string): Promise<void> {
