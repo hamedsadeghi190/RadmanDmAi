@@ -8,20 +8,20 @@ import { InstagramMessage, MessagesService } from '../../core/messages.service';
  selector:'app-inbox',standalone:true,imports:[DatePipe,FormsModule,MatIconModule],changeDetection:ChangeDetectionStrategy.OnPush,
  template:`
   <section class="page-heading"><div><p class="eyebrow">MESSAGE CENTER</p><h1>Messages inbox</h1><p class="muted">Incoming Instagram Direct messages received through Meta webhooks.</p></div><button class="primary-action" type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button></section>
-  @if(error()){<div class="inline-error" role="alert">{{error()}}</div>}
+  @if (error()){<div class="inline-error" role="alert">{{error()}}</div>}
   <section class="panel inbox-panel">
    <div class="inbox-toolbar"><div class="search-field"><mat-icon>search</mat-icon><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Search message text or sender"></div><span class="inbox-total">{{total()}} messages</span></div>
-   @if(loading()){<div class="account-empty"><mat-icon>sync</mat-icon><p>Loading messages…</p></div>}
+   @if (loading()){<div class="account-empty"><mat-icon>sync</mat-icon><p>Loading messages…</p></div>}
    @else if(filtered().length===0){<div class="account-empty"><div class="empty-icon"><mat-icon>inbox</mat-icon></div><h3>{{messages().length?'No matching messages':'Your inbox is empty'}}</h3><p>New incoming messages will be displayed here automatically after webhook processing.</p></div>}
    @else{
     <div class="message-list">
-     @for(message of filtered();track message.id){
+     @for (message of filtered(); track message.id){
       <article class="message-row">
        <div class="sender-avatar"><mat-icon>person</mat-icon></div>
        <div class="message-content">
         <div class="message-meta"><strong>{{message.senderId}}</strong><span>to @{{message.accountUsername}}</span><time>{{message.sentAt?(message.sentAt|date:'medium'):'Time unavailable'}}</time></div>
         <p>{{message.text || 'Shared media or attachment'}}</p>
-        <div class="message-tags"><span class="message-tag">{{message.status}}</span>@if(message.attachmentCount>0){<span class="message-tag media-tag"><mat-icon>attach_file</mat-icon>{{message.attachmentCount}} attachment(s)</span>}</div>
+        <div class="message-tags"><span class="message-tag">{{message.status}}</span>@if (message.attachmentCount>0){<span class="message-tag media-tag"><mat-icon>attach_file</mat-icon>{{message.attachmentCount}} attachment(s)</span>}</div>
        </div>
       </article>
      }
