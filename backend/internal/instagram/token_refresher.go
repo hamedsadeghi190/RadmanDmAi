@@ -23,7 +23,7 @@ func RunTokenRefresher(ctx context.Context,db *sql.DB,key []byte,version string,
  for{select{case<-ctx.Done():return;case<-ticker.C:refreshDueTokens(ctx,db,key,version,logger)}}
 }
 func refreshDueTokens(ctx context.Context,db *sql.DB,key []byte,version string,logger *slog.Logger){
- rows,err:=db.QueryContext(ctx,`SELECT id::text,token_ciphertext FROM instagram_accounts WHERE status='connected' AND token_ciphertext IS NOT NULL AND token_expires_at<=now()+interval '10 days' AND token_expires_at>now() ORDER BY token_expires_at LIMIT 100`)
+ rows,err:=db.QueryContext(ctx,`SELECT id::text,token_ciphertext FROM instagram_accounts WHERE status='connected' AND token_ciphertext IS NOT NULL AND token_expires_at<=now()+interval '10 days' ORDER BY token_expires_at LIMIT 100`)
  if err!=nil{logger.Error("could not list Instagram tokens for refresh","error",err);return}
  type accountToken struct{id string;ciphertext []byte};items:=make([]accountToken,0)
  for rows.Next(){var item accountToken;if err:=rows.Scan(&item.id,&item.ciphertext);err!=nil{rows.Close();logger.Error("could not read token refresh candidate","error",err);return};items=append(items,item)}
