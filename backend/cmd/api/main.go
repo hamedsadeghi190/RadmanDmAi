@@ -27,7 +27,7 @@ func main(){
  mux.HandleFunc("GET /health/live",func(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"status":"ok","service":"radmandm-api","time":time.Now().UTC()})})
  mux.HandleFunc("GET /health/ready",func(w http.ResponseWriter,r *http.Request){if db==nil{writeJSON(w,503,map[string]string{"status":"not_ready","reason":"database_not_configured"});return};ctx,cancel:=context.WithTimeout(r.Context(),2*time.Second);defer cancel();if err:=db.PingContext(ctx);err!=nil{writeJSON(w,503,map[string]string{"status":"not_ready"});return};writeJSON(w,200,map[string]string{"status":"ready"})})
  authService:=auth.Service{DB:db,Secret:[]byte(cfg.JWTSecret),Issuer:cfg.JWTIssuer,AccessTTL:cfg.AccessTokenTTL,RefreshTTL:cfg.RefreshTokenTTL}
- authHandler:=auth.Handler{Service:authService};authHandler.Register(mux)
+ authHandler:=auth.Handler{Service:authService,SecureCookies:cfg.Environment=="production"};authHandler.Register(mux)
  encryptionKey,keyErr:=secure.DecodeAESKey(cfg.MetaTokenEncryptionKey);if keyErr!=nil&&cfg.MetaTokenEncryptionKey!=""{logger.Error("invalid META_TOKEN_ENCRYPTION_KEY","error",keyErr);os.Exit(1)}
  instagram.Handler{DB:db,Config:instagram.Config{AppID:cfg.MetaAppID,AppSecret:cfg.MetaAppSecret,RedirectURI:cfg.MetaRedirectURI,GraphVersion:cfg.MetaGraphVersion,FrontendURL:cfg.FrontendURL,EncryptionKey:encryptionKey}}.Register(mux,authHandler.RequireAuth)
  mux.Handle("/api/v1/webhooks/instagram",webhook.Handler{DB:db,VerifyToken:cfg.MetaWebhookVerifyToken,AppSecret:cfg.MetaAppSecret,MaxBodyBytes:cfg.MaxWebhookBodyBytes})
