@@ -35,7 +35,7 @@ export class InboxComponent implements OnInit {
  readonly total=signal(0);
  readonly loading=signal(true);
  readonly error=signal('');
- search='';
+ readonly search=signal('');
  readonly filtered=computed(()=>{const q=this.search().trim().toLowerCase();if(!q)return this.messages();return this.messages().filter(m=>m.text.toLowerCase().includes(q)||m.senderId.toLowerCase().includes(q)||m.accountUsername.toLowerCase().includes(q));});
  constructor(private readonly service:MessagesService){}
  ngOnInit():void{void this.load();}
