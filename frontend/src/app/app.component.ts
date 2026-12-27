@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from './core/auth.service';
+import { SettingsService } from './core/settings.service';
 
 @Component({
  selector:'app-root',standalone:true,imports:[RouterOutlet,RouterLink,RouterLinkActive,MatIconModule],changeDetection:ChangeDetectionStrategy.OnPush,
@@ -27,8 +28,13 @@ import { AuthService } from './core/auth.service';
   </div>
  `
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
  readonly collapsed=signal(false);
- constructor(readonly auth:AuthService,private readonly router:Router){}
+ constructor(readonly auth:AuthService,private readonly router:Router,private readonly settings:SettingsService){}
+ ngOnInit():void{void this.restorePreferences();}
+ private async restorePreferences():Promise<void>{
+  if(!await this.auth.restoreSession())return;
+  try{await this.settings.get();}catch{/* Preferences are optional while the API is starting. */}
+ }
  async signOut():Promise<void>{await this.auth.logout();await this.router.navigateByUrl('/login');}
 }

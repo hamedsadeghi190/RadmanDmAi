@@ -190,6 +190,19 @@ paths:
         "401": { description: Signature validation failed }
         "413": { description: Payload exceeds configured limit }
         "503": { description: Event persistence unavailable }
+  /api/v1/messages/events:
+    get:
+      summary: Stream new tenant-scoped inbox messages
+      description: Server-Sent Events stream. Send the access token in the Authorization header. Reconnect using the Last-Event-ID header; event IDs are opaque cursors. The server limits concurrent streams and sends heartbeat comments.
+      responses:
+        "200":
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { description: Invalid Last-Event-ID cursor }
+        "401": { description: Authentication required }
+        "503": { description: Stream capacity or database unavailable }
   /api/v1/messages:
     get:
       summary: List tenant-scoped incoming messages

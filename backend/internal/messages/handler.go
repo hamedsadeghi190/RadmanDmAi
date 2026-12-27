@@ -15,6 +15,7 @@ type Handler struct{ DB *sql.DB }
 func (h Handler) Register(mux *http.ServeMux,requireAuth func(http.Handler)http.Handler){
  mux.Handle("GET /api/v1/messages/stats",requireAuth(http.HandlerFunc(h.stats)))
  mux.Handle("GET /api/v1/messages",requireAuth(http.HandlerFunc(h.list)))
+ mux.Handle("GET /api/v1/messages/events",requireAuth(http.HandlerFunc(h.stream)))
  mux.Handle("GET /api/v1/messages/{id}",requireAuth(http.HandlerFunc(h.detail)))
  mux.Handle("GET /api/v1/messages/{id}/media",requireAuth(http.HandlerFunc(h.media)))
 }
