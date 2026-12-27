@@ -32,7 +32,7 @@ func Load()(Config,error){
  if raw:=os.Getenv("JWT_ACCESS_TTL");raw!=""{d,err:=time.ParseDuration(raw);if err!=nil||d<time.Minute||d>time.Hour{return Config{},fmt.Errorf("JWT_ACCESS_TTL must be between 1m and 1h")};c.AccessTokenTTL=d}
  if raw:=os.Getenv("JWT_REFRESH_TTL");raw!=""{d,err:=time.ParseDuration(raw);if err!=nil||d<time.Hour||d>90*24*time.Hour{return Config{},fmt.Errorf("JWT_REFRESH_TTL must be between 1h and 2160h")};c.RefreshTokenTTL=d}
  if len(c.JWTSecret)<32{return Config{},fmt.Errorf("JWT_SECRET must contain at least 32 bytes")}
- if c.Environment=="production"&&(c.DatabaseURL==""||c.RedisURL==""||c.MetaAppID==""||c.MetaAppSecret==""||c.MetaRedirectURI==""||c.MetaTokenEncryptionKey==""||c.MetaWebhookVerifyToken==""||!strings.HasPrefix(c.PublicDownloadBaseURL,"https://")){return Config{},fmt.Errorf("production requires PostgreSQL, Redis, Meta OAuth/webhook credentials, token encryption key and HTTPS public download base URL")}
+ if c.Environment=="production"&&(c.DatabaseURL==""||c.RedisURL==""||c.MetaAppID==""||c.MetaAppSecret==""||c.MetaRedirectURI==""||c.MetaTokenEncryptionKey==""||c.MetaWebhookVerifyToken==""||!strings.HasPrefix(c.MetaRedirectURI,"https://")||!strings.HasPrefix(c.FrontendURL,"https://")||!strings.HasPrefix(c.PublicDownloadBaseURL,"https://")){return Config{},fmt.Errorf("production requires PostgreSQL, Redis, Meta OAuth/webhook credentials, token encryption key and HTTPS public download base URL")}
  return c,nil
 }
 func get(k,fallback string)string{if v:=strings.TrimSpace(os.Getenv(k));v!=""{return v};return fallback}
