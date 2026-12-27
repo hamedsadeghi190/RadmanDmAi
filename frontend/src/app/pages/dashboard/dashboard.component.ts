@@ -10,9 +10,9 @@ import { DashboardOverview, DashboardService } from '../../core/dashboard.servic
    <div><p class="eyebrow">WORKSPACE OVERVIEW</p><h1>Dashboard</h1><p class="muted">Monitor your connected Instagram accounts and media workflow.</p></div>
    <span class="system-status"><span class="status-dot"></span> API connected</span>
   </section>
-  @if(error()){<div class="inline-error" role="alert">{{error()}}</div>}
+  @if (error()){<div class="inline-error" role="alert">{{error()}}</div>}
   <section class="metrics-grid" aria-label="Workspace metrics">
-   @for(metric of metrics();track metric.label){
+   @for (metric of metrics(); track metric.label){
     <article class="metric-card"><div class="metric-top"><span class="metric-label">{{metric.label}}</span><span class="metric-icon"><mat-icon>{{metric.icon}}</mat-icon></span></div><div class="metric-value">{{loading()?'…':metric.value}}</div><p class="metric-footnote">{{metric.description}}</p></article>
    }
   </section>
@@ -23,9 +23,9 @@ import { DashboardOverview, DashboardService } from '../../core/dashboard.servic
    </article>
    <article class="panel connection-panel">
     <div class="panel-heading"><div><h2>Instagram connections</h2><p class="muted">Account health and permissions</p></div></div>
-    @if(overview()?.connectedAccounts){
+    @if (overview()?.connectedAccounts){
      <div class="connection-summary"><div class="summary-number">{{overview()?.connectedAccounts}}</div><p>Instagram Professional account(s) connected.</p><a class="primary-action" routerLink="/accounts">Manage accounts</a></div>
-    }@else{
+    } @else{
      <div class="empty-state compact"><div class="empty-icon"><mat-icon>link</mat-icon></div><h3>No accounts connected</h3><p>Connect an eligible Instagram Professional account to begin.</p><a class="primary-action" routerLink="/accounts"><mat-icon>add</mat-icon> Connect Instagram</a></div>
     }
    </article>
